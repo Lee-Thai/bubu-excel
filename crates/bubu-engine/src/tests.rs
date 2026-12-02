@@ -58,3 +58,35 @@ fn function_support() {
     assert!(Engine::supports_function("VLOOKUP"));
     assert!(!Engine::supports_function("KHONGCOHAMNAY"));
 }
+
+#[test]
+fn range_read_clear_and_stats() {
+    use bubu_model::CellRange;
+    let mut e = Engine::new_empty().unwrap();
+    e.set_input(a(2, 2), "10").unwrap();
+    e.set_input(a(3, 2), "20").unwrap();
+    e.set_input(a(4, 2), "Nguyễn Văn Á").unwrap();
+    e.set_input(a(5, 2), "=B2+B3").unwrap();
+    e.set_input(a(500_000, 2), "5").unwrap();
+    e.recalculate();
+
+    let visible = CellRange::new(0, 1, 1, 10, 5);
+    let cells = e.cells_in(&visible).unwrap();
+    assert_eq!(cells, vec![a(2, 2), a(3, 2), a(4, 2), a(5, 2)]);
+    assert_eq!(e.display_text(a(5, 2)).unwrap(), "30");
+    assert_eq!(e.input_text(a(5, 2)).unwrap(), "=B2+B3");
+    assert_eq!(e.input_text(a(9, 9)).unwrap(), "");
+
+    // Cả cột B: chỉ duyệt ô có thật, gồm cả ô ở hàng 500.000.
+    let col_b = CellRange::new(0, 1, 2, 1_048_576, 2);
+    let s = e.stats(&[col_b, visible]).unwrap();
+    assert_eq!(s.count, 5);
+    assert_eq!(s.numeric_count, 4);
+    assert_eq!(s.sum, 65.0);
+    assert_eq!(s.average(), Some(16.25));
+
+    e.clear_range(&CellRange::new(0, 2, 2, 3, 2)).unwrap();
+    e.recalculate();
+    assert_eq!(e.value(a(2, 2)).unwrap(), CellValue::Empty);
+    assert_eq!(e.value(a(5, 2)).unwrap(), CellValue::Number(0.0));
+}

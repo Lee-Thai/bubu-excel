@@ -1,0 +1,43 @@
+.grid {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.grid-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.grid-scroller {
+  position: absolute;
+  inset: 0;
+  overflow: scroll;
+  cursor: cell;
+}
+.grid-editor {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--cell-pad, 8px);
+  border: 2px solid var(--accent);
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: 400 var(--font-size-grid) var(--font-ui);
+  outline: none;
+  pointer-events: none;
+  z-index: 2;
+}
+.grid-editor:not(.editing) {
+  border-color: transparent;
+}
+.grid-editor.editing {
+  background: var(--surface);
+  color: var(--text);
+  caret-color: var(--text);
+  pointer-events: auto;
+  box-shadow: var(--shadow-editor);
+}

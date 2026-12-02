@@ -4,3 +4,4 @@ fixtures/
 *.xlsm
 target/
 node_modules/
+.claude/

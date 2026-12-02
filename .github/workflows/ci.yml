@@ -43,6 +43,10 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Test frontend (vitest)
+        working-directory: app
+        run: npm test
+
       # Build frontend trước: Tauri nhúng app/dist khi biên dịch bubu-app.
       - name: Build frontend (tsc + vite)
         working-directory: app

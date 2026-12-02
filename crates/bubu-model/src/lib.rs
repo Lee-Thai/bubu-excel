@@ -2,7 +2,9 @@
 //! Không phụ thuộc crate nào khác trong workspace.
 
 mod address;
+mod range;
 mod value;
 
 pub use address::{column_to_letters, CellAddr};
+pub use range::CellRange;
 pub use value::{CellValue, ErrorKind};
