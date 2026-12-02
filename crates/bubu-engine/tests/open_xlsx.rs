@@ -82,10 +82,17 @@ fn build(path: &std::path::Path) -> Result<(), XlsxError> {
     wb.save(path)
 }
 
+/// Unique temp path per call: tests run in parallel threads of one process.
+fn temp_xlsx(tag: &str) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    std::env::temp_dir().join(format!("bubu-{tag}-{}-{n}.xlsx", std::process::id()))
+}
+
 fn sample() -> (PathBuf, Engine) {
     let path = match std::env::var_os("BUBU_KEEP_SAMPLE") {
         Some(p) => PathBuf::from(p),
-        None => std::env::temp_dir().join(format!("bubu-sample-{}.xlsx", std::process::id())),
+        None => temp_xlsx("sample"),
     };
     build(&path).unwrap();
     let mut e = Engine::open_xlsx(&path).unwrap();
@@ -164,7 +171,7 @@ fn excel_errors_and_circular_reference() {
 /// ô TODAY() và ô phụ thuộc nó thì bỏ qua.
 #[test]
 fn compare_with_saved_excel_values() {
-    let path = std::env::temp_dir().join(format!("bubu-verify-{}.xlsx", std::process::id()));
+    let path = temp_xlsx("verify");
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.write(0, 0, 2.0).unwrap();
