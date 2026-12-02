@@ -6,9 +6,10 @@ Trạng thái: đề xuất. Chốt hoặc đổi sau Sprint 0 (engine) và Spri
 | Thư viện | Dùng cho | Lý do chọn | Crate dùng |
 | --- | --- | --- | --- |
 | tauri 2 | Khung app, menu, hộp thoại file, đóng gói .dmg/.exe | Một codebase cho Mac và Windows, bản cài nhỏ | app/src-tauri |
-| ironcalc | Engine công thức, đọc ghi xlsx | Rust thuần, MIT/Apache, khoảng 192 hàm. Chờ Sprint 0 kiểm chứng | bubu-engine |
+| tauri-plugin-dialog | Hộp thoại mở file (gọi từ Rust) | Plugin chính thức, xem decisions/0007 | app/src-tauri |
+| ironcalc | Engine công thức, đọc ghi xlsx | Rust thuần, MIT/Apache, khoảng 497 hàm. Đã chốt (decisions/0002); ironcalc_base chép trong vendor/ có sửa (decisions/0006) | bubu-engine |
 | calamine | Đọc xlsx (dự phòng) | Đọc nhanh, ổn định | bubu-xlsx |
-| rust_xlsxwriter | Ghi xlsx (dự phòng) | Ghi đầy đủ định dạng | bubu-xlsx |
+| rust_xlsxwriter | Ghi xlsx (dự phòng); tạo file mẫu giả cho test | Ghi đầy đủ định dạng | bubu-xlsx; dev-dependency bubu-engine |
 | serde, serde_json | Truyền dữ liệu Rust <-> giao diện | Chuẩn của Tauri | app/src-tauri |
 | unicode-normalization | Bỏ dấu tiếng Việt khi so khớp, tìm kiếm | Chuẩn hoá NFC/NFD đúng | bubu-vi |
 | chrono | Ngày giờ (TODAY, DATE, EOMONTH, DATEDIF) | Phổ biến, đầy đủ | bubu-functions |

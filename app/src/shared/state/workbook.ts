@@ -1,7 +1,7 @@
 // Trạng thái giao diện dùng chung giữa lưới, thanh công thức, tab sheet và thanh trạng thái.
 import { create } from "zustand";
 import { backend } from "../api/backend";
-import type { SheetInfo } from "../api/types";
+import type { RecalcDone, SheetInfo } from "../api/types";
 import { single, type Pos, type Selection } from "./selection";
 
 /** type: bắt đầu bằng gõ phím (mũi tên sẽ ghi và di chuyển);
@@ -15,6 +15,14 @@ export interface Editing extends Pos {
 }
 
 interface WorkbookState {
+  /** Tên file đang mở, null nếu là bảng tính mới. */
+  fileName: string | null;
+  /** Việc đang chạy hiện ở thanh trạng thái (mở file, tính lại nền). */
+  busy: "opening" | "recalculating" | null;
+  /** Kết quả tự kiểm so với Excel của lần mở file gần nhất. */
+  check: RecalcDone | null;
+  /** Tăng khi cần lưới cuộn tới ô đang chọn (ví dụ bấm vào ô lệch). */
+  revealVersion: number;
   sheet: number;
   sheets: SheetInfo[];
   selection: Selection;
@@ -24,6 +32,12 @@ interface WorkbookState {
   error: string | null;
 
   loadSheets(): Promise<void>;
+  /** Hộp thoại mở file xlsx. */
+  openFile(): Promise<void>;
+  /** Bản tính lại chạy nền đã xong: tải lại dữ liệu. */
+  recalculated(done: RecalcDone): void;
+  /** Chuyển sheet, chọn ô và cuộn tới đó. */
+  goToCell(sheet: number, row: number, col: number): void;
   setSheet(index: number): void;
   setSelection(sel: Selection): void;
   startEdit(text: string, source: EditSource): void;
@@ -35,7 +49,16 @@ interface WorkbookState {
   reportError(e: unknown): void;
 }
 
+/** Sheet đầu tiên không ẩn (0 nếu sheet nào cũng ẩn). */
+export function firstVisibleSheet(sheets: SheetInfo[]): number {
+  return sheets.find((s) => !s.hidden)?.index ?? 0;
+}
+
 export const useWorkbook = create<WorkbookState>((set, get) => ({
+  fileName: null,
+  busy: null,
+  check: null,
+  revealVersion: 0,
   sheet: 0,
   sheets: [],
   selection: single({ row: 1, col: 1 }),
@@ -49,6 +72,44 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     } catch (e) {
       get().reportError(e);
     }
+  },
+  async openFile() {
+    if (get().busy === "opening") return;
+    if (get().editing) await get().commitEdit(null);
+    set({ busy: "opening" });
+    try {
+      const opened = await backend.openWorkbook();
+      if (!opened) {
+        set({ busy: null });
+        return;
+      }
+      const sheets = await backend.sheetList();
+      set({
+        fileName: opened.fileName,
+        sheets,
+        sheet: firstVisibleSheet(sheets),
+        selection: single({ row: 1, col: 1 }),
+        editing: null,
+        busy: "recalculating",
+        check: null,
+      });
+      get().dataChanged();
+    } catch (e) {
+      set({ busy: null });
+      get().reportError(e);
+    }
+  },
+  recalculated(done) {
+    set({ busy: null, check: done.checked ? done : null });
+    get().dataChanged();
+  },
+  goToCell(sheet, row, col) {
+    set({
+      sheet,
+      selection: single({ row, col }),
+      editing: null,
+      revealVersion: get().revealVersion + 1,
+    });
   },
   setSheet(index) {
     set({ sheet: index, selection: single({ row: 1, col: 1 }), editing: null });

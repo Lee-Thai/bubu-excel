@@ -5,6 +5,7 @@ import type { StatsView } from "../../shared/api/types";
 import { vi } from "../../shared/i18n/vi";
 import { isSingleCell, selectionRange } from "../../shared/state/selection";
 import { useWorkbook } from "../../shared/state/workbook";
+import { ExcelCheck } from "../excel-check/ExcelCheck";
 import "./StatusBar.css";
 
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
@@ -34,17 +35,26 @@ export function StatusBar() {
     };
   }, [selection, sheet, version]);
 
-  const mode = editing ? (editing.source === "type" ? vi.status.enter : vi.status.edit) : vi.status.ready;
+  const busy = useWorkbook((s) => s.busy);
+  const mode = editing
+    ? editing.source === "type"
+      ? vi.status.enter
+      : vi.status.edit
+    : busy
+      ? vi.status[busy]
+      : vi.status.ready;
   const parts: string[] = [];
   if (stats && stats.count > 0) {
-    if (stats.average !== null) parts.push(`${vi.status.average}: ${num.format(stats.average)}`);
     parts.push(`${vi.status.count}: ${num.format(stats.count)}`);
     if (stats.numericCount > 0) parts.push(`${vi.status.sum}: ${num.format(stats.sum)}`);
   }
 
   return (
     <footer className="status-bar">
-      <span>{mode}</span>
+      <span className="status-left">
+        <span>{mode}</span>
+        <ExcelCheck />
+      </span>
       <span>{parts.join("  ·  ")}</span>
       <span>100%</span>
     </footer>

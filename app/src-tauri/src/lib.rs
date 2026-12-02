@@ -2,11 +2,13 @@
 
 mod commands;
 mod state;
+mod workbook_file;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let state = state::AppState::new().expect("không tạo được workbook mới");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .invoke_handler(handlers())
         .run(tauri::generate_context!())
@@ -22,6 +24,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         commands::set_cell,
         commands::clear_ranges,
         commands::selection_stats,
+        workbook_file::open_workbook,
         commands::debug_fill_rows,
     ]
 }
@@ -35,5 +38,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         commands::set_cell,
         commands::clear_ranges,
         commands::selection_stats,
+        workbook_file::open_workbook,
     ]
 }

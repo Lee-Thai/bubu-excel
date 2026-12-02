@@ -7,8 +7,8 @@ import { selectAll, selectionRange, type Selection } from "../../shared/state/se
 import { useWorkbook } from "../../shared/state/workbook";
 import type { GridController } from "./controller";
 import { navigate } from "./keys";
+import { isMac } from "../../shared/platform";
 
-const isMac = navigator.userAgent.includes("Mac");
 
 interface Props {
   ctl: GridController;

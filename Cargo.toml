@@ -27,3 +27,14 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Bản dev vẫn tối ưu engine để mở file lớn không quá chậm khi thử app.
+[profile.dev.package.ironcalc_base]
+opt-level = 3
+
+[profile.dev.package.ironcalc]
+opt-level = 3
+
+# IronCalc chép trong vendor/ với bản sửa của Bubu (docs/decisions/0006-ironcalc-vendored.md).
+[patch.crates-io]
+ironcalc_base = { path = "vendor/ironcalc_base" }

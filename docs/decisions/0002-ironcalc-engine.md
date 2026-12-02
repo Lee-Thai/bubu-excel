@@ -23,7 +23,7 @@ Chỉ ghi số liệu tổng hợp, không ghi nội dung file.
 - Ô lỗi nhập tay (hằng #N/A) phải nhận ra bằng kiểu ô (CellType::ErrorValue), vì IronCalc trả lỗi dưới dạng chuỗi.
 
 ## Hệ quả
-- **Hiệu năng:** file công nợ tính lại toàn bộ mất khoảng 6,6 giây. Nghi do 6.804 VLOOKUP và 1.193 COUNTIF quét vùng lớn. Mở file vẫn nhanh vì dùng giá trị lưu sẵn, nhưng mỗi lần sửa không được tính lại toàn bộ. Cần tính lại tăng dần (bubu-engine) và xử lý ở Sprint 6 như kế hoạch.
+- **Hiệu năng:** file công nợ tính lại toàn bộ mất khoảng 6,6 giây. Nghi do 6.804 VLOOKUP và 1.193 COUNTIF quét vùng lớn. Mở file vẫn nhanh vì dùng giá trị lưu sẵn, nhưng mỗi lần sửa không được tính lại toàn bộ. Cần tính lại tăng dần (bubu-engine) và xử lý ở Sprint 6 như kế hoạch. Cập nhật Sprint 2: đã có tính lại tăng dần, tính lại toàn bộ còn khoảng 1,2 giây (xem 0006).
 - **LibreOffice không phải đáp án tuyệt đối:** ở file 2, 4 ô (IF+COUNTIF, SUM, SUMIF) LibreOffice ra kết quả khác Excel, còn IronCalc khớp Excel. Vì vậy `bubu-cli compare` so ba bên: ô nào engine khớp giá trị Excel lưu sẵn thì tách riêng, không tính là lỗi.
 - TODAY()/NOW() luôn lệch với giá trị Excel lưu sẵn. Đó không phải lỗi.
 

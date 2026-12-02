@@ -29,6 +29,7 @@
   --icon-muted: #5b6270;
   --status-text: #d5dce8;
   --shadow-editor: 0 1px 4px rgb(0 0 0 / 15%);
+  --shadow-menu: 0 4px 14px rgb(0 0 0 / 16%);
 
   /* Font */
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;

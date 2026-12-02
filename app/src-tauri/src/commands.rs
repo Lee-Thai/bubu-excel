@@ -13,6 +13,7 @@ type CmdResult<T> = Result<T, String>;
 pub struct SheetInfo {
     pub index: u32,
     pub name: String,
+    pub hidden: bool,
 }
 
 /// Một ô có dữ liệu, gửi cho lưới vẽ.
@@ -60,6 +61,16 @@ fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdRes
     f(&mut engine)
 }
 
+/// Như `with_engine` nhưng cho lệnh sửa dữ liệu: đánh dấu workbook đã đổi
+/// (để bản tính lại chạy nền không ghi đè) rồi tính lại các ô bị ảnh hưởng.
+fn edit_engine(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<()>) -> CmdResult<()> {
+    let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
+    state.bump();
+    f(&mut engine)?;
+    engine.recalculate_changed();
+    Ok(())
+}
+
 fn kind_of(v: &CellValue) -> Option<&'static str> {
     match v {
         CellValue::Empty => None,
@@ -89,27 +100,29 @@ pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<Vec<CellView>
     Ok(out)
 }
 
-#[tauri::command]
-pub fn sheet_list(state: State<AppState>) -> CmdResult<Vec<SheetInfo>> {
+#[tauri::command(async)]
+pub fn sheet_list(state: State<'_, AppState>) -> CmdResult<Vec<SheetInfo>> {
     with_engine(&state, |e| {
         Ok(e.sheet_names()
             .into_iter()
+            .zip(e.sheet_hidden())
             .enumerate()
-            .map(|(i, name)| SheetInfo {
+            .map(|(i, (name, hidden))| SheetInfo {
                 index: i as u32,
                 name,
+                hidden,
             })
             .collect())
     })
 }
 
-#[tauri::command]
-pub fn get_range(state: State<AppState>, sheet: u32, range: RangeArg) -> CmdResult<Vec<CellView>> {
+#[tauri::command(async)]
+pub fn get_range(state: State<'_, AppState>, sheet: u32, range: RangeArg) -> CmdResult<Vec<CellView>> {
     with_engine(&state, |e| cells_view(e, &range.to_range(sheet)))
 }
 
-#[tauri::command]
-pub fn get_cell_input(state: State<AppState>, sheet: u32, row: u32, col: u32) -> CmdResult<String> {
+#[tauri::command(async)]
+pub fn get_cell_input(state: State<'_, AppState>, sheet: u32, row: u32, col: u32) -> CmdResult<String> {
     with_engine(&state, |e| {
         e.input_text(CellAddr::new(sheet, row, col))
             .map_err(|err| err.to_string())
@@ -117,9 +130,9 @@ pub fn get_cell_input(state: State<AppState>, sheet: u32, row: u32, col: u32) ->
 }
 
 /// Ghi nội dung người dùng gõ vào ô rồi tính lại. Chuỗi rỗng là xoá ô.
-#[tauri::command]
-pub fn set_cell(state: State<AppState>, sheet: u32, row: u32, col: u32, input: String) -> CmdResult<()> {
-    with_engine(&state, |e| {
+#[tauri::command(async)]
+pub fn set_cell(state: State<'_, AppState>, sheet: u32, row: u32, col: u32, input: String) -> CmdResult<()> {
+    edit_engine(&state, |e| {
         let addr = CellAddr::new(sheet, row, col);
         if input.is_empty() {
             e.clear_range(&CellRange::new(sheet, row, col, row, col))
@@ -127,24 +140,26 @@ pub fn set_cell(state: State<AppState>, sheet: u32, row: u32, col: u32, input: S
         } else {
             e.set_input(addr, &input).map_err(|err| err.to_string())?;
         }
-        e.recalculate();
         Ok(())
     })
 }
 
-#[tauri::command]
-pub fn clear_ranges(state: State<AppState>, sheet: u32, ranges: Vec<RangeArg>) -> CmdResult<()> {
-    with_engine(&state, |e| {
+#[tauri::command(async)]
+pub fn clear_ranges(state: State<'_, AppState>, sheet: u32, ranges: Vec<RangeArg>) -> CmdResult<()> {
+    edit_engine(&state, |e| {
         for r in ranges {
             e.clear_range(&r.to_range(sheet)).map_err(|err| err.to_string())?;
         }
-        e.recalculate();
         Ok(())
     })
 }
 
-#[tauri::command]
-pub fn selection_stats(state: State<AppState>, sheet: u32, ranges: Vec<RangeArg>) -> CmdResult<StatsView> {
+#[tauri::command(async)]
+pub fn selection_stats(
+    state: State<'_, AppState>,
+    sheet: u32,
+    ranges: Vec<RangeArg>,
+) -> CmdResult<StatsView> {
     with_engine(&state, |e| {
         let ranges: Vec<CellRange> = ranges.iter().map(|r| r.to_range(sheet)).collect();
         let s = e.stats(&ranges).map_err(|err| err.to_string())?;
@@ -159,9 +174,9 @@ pub fn selection_stats(state: State<AppState>, sheet: u32, ranges: Vec<RangeArg>
 
 /// Chỉ có ở bản debug: điền dữ liệu giả để thử cuộn nhiều hàng.
 #[cfg(debug_assertions)]
-#[tauri::command]
-pub fn debug_fill_rows(state: State<AppState>, sheet: u32, rows: u32) -> CmdResult<()> {
-    with_engine(&state, |e| {
+#[tauri::command(async)]
+pub fn debug_fill_rows(state: State<'_, AppState>, sheet: u32, rows: u32) -> CmdResult<()> {
+    edit_engine(&state, |e| {
         for r in 1..=rows {
             let set = |e: &mut Engine, c: u32, v: String| e.set_input(CellAddr::new(sheet, r, c), &v);
             set(e, 1, format!("Dòng thử {r}")).map_err(|err| err.to_string())?;
@@ -169,7 +184,6 @@ pub fn debug_fill_rows(state: State<AppState>, sheet: u32, rows: u32) -> CmdResu
             set(e, 3, ((r % 97) as i64 * -250).to_string()).map_err(|err| err.to_string())?;
             set(e, 4, format!("Ghi chú {}", r % 13)).map_err(|err| err.to_string())?;
         }
-        e.recalculate();
         Ok(())
     })
 }

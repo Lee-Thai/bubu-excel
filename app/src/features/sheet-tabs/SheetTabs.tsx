@@ -12,13 +12,17 @@ export function SheetTabs() {
       <button type="button" className="sheet-add" aria-label={vi.sheetTabs.add} title={vi.sheetTabs.add} tabIndex={-1}>
         +
       </button>
-      {sheets.map((s) => (
+      {sheets.filter((s) => !s.hidden).map((s) => (
         <button
           type="button"
           key={s.index}
           tabIndex={-1}
           className={s.index === current ? "sheet-tab active" : "sheet-tab"}
-          onClick={() => setSheet(s.index)}
+          // Chuyển sheet ngay khi nhấn chuột (như Excel), không chờ "click": trong
+          // WKWebView sự kiện click đôi khi bị mất nên phải bấm hai lần.
+          onMouseDown={(e) => {
+            if (e.button === 0 && s.index !== current) setSheet(s.index);
+          }}
         >
           {s.name}
         </button>

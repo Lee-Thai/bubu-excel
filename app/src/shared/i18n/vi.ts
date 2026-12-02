@@ -3,6 +3,9 @@ export const vi = {
   appName: "Bubu Excel",
   untitled: "Bảng tính mới",
   menu: ["Tệp", "Sửa", "Xem", "Chèn", "Định dạng", "Dữ liệu", "Công cụ", "Cửa sổ", "Trợ giúp"],
+  fileMenu: {
+    open: "Mở…",
+  },
   toolbar: {
     undo: "Hoàn tác",
     redo: "Làm lại",
@@ -35,11 +38,24 @@ export const vi = {
   },
   status: {
     ready: "Sẵn sàng",
+    opening: "Đang mở file…",
+    recalculating: "Đang tính lại…",
     enter: "Nhập",
     edit: "Sửa",
     average: "Trung bình",
     count: "Đếm",
     sum: "Tổng",
+  },
+  excelCheck: {
+    mismatches: (n: number) => `${n} ô tính khác Excel`,
+    title: "Ô app tính khác giá trị Excel đã lưu trong file",
+    hint: "Bỏ qua ô dùng TODAY, NOW, RAND và ô phụ thuộc chúng. Bấm vào một dòng để tới ô đó.",
+    cell: "Ô",
+    excel: "Excel lưu",
+    app: "App tính",
+    more: (n: number) => `… và ${n} ô nữa`,
+    empty: "(trống)",
+    close: "Đóng",
   },
   grid: {
     label: "Lưới bảng tính",

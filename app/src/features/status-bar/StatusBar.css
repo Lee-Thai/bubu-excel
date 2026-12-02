@@ -12,3 +12,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

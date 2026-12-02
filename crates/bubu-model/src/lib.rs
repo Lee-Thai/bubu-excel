@@ -7,4 +7,4 @@ mod value;
 
 pub use address::{column_to_letters, CellAddr};
 pub use range::CellRange;
-pub use value::{CellValue, ErrorKind};
+pub use value::{numbers_close, CellValue, ErrorKind};

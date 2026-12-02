@@ -19,7 +19,14 @@ export function createMockBackend(): Backend {
 
   return {
     async sheetList() {
-      return [{ index: 0, name: "Sheet1" }];
+      return [{ index: 0, name: "Sheet1", hidden: false }];
+    },
+    async openWorkbook() {
+      // Trình duyệt thường không mở được file của máy; chỉ có trong app Tauri.
+      return null;
+    },
+    async onRecalculated() {
+      return () => {};
     },
     async getRange(_sheet, range) {
       const out: CellView[] = [];
