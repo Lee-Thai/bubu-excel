@@ -14,6 +14,7 @@ mod diff;
 mod formulas;
 mod inspect;
 mod libreoffice;
+mod recalc;
 mod report;
 mod tempdir;
 
@@ -32,6 +33,8 @@ const USAGE: &str = "Cách dùng:
       Mở bằng engine, tính lại, so với giá trị Excel đã lưu trong file.
   bubu-cli compare <file.xlsx> [--show-values] [--limit N]
       Mở bằng engine và bằng LibreOffice (tính lại), so từng ô.
+  bubu-cli recalc <file.xlsx> [--limit N]
+      Sửa thử vài ô số, đo tính lại tăng dần và so với tính lại toàn bộ.
 
   --show-values  in tên sheet và giá trị ô (mặc định ẩn để bảo mật)
   --limit N      số ô lệch tối đa được liệt kê (mặc định 30)
@@ -84,6 +87,7 @@ fn main() -> ExitCode {
     let result = match cmd.as_str() {
         "inspect" => inspect::run(&opts),
         "compare" => libreoffice::run_compare(&opts),
+        "recalc" => recalc::run(&opts),
         other => Err(format!("lệnh lạ: {other}\n\n{USAGE}")),
     };
     match result {

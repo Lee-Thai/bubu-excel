@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use bubu_engine::Engine;
-use bubu_model::{CellAddr, CellValue};
+use bubu_model::{numbers_close, CellAddr, CellValue};
 
 use crate::cached::Values;
 
@@ -72,11 +72,6 @@ pub struct Diff {
     pub kind: DiffKind,
     pub left: CellValue,
     pub right: CellValue,
-}
-
-fn numbers_close(a: f64, b: f64) -> bool {
-    let scale = a.abs().max(b.abs()).max(1.0);
-    (a - b).abs() <= 1e-9 * scale
 }
 
 fn classify(left: &CellValue, right: &CellValue) -> Option<DiffKind> {

@@ -19,7 +19,10 @@ export function Grid() {
     const ro = new ResizeObserver(() => ctl.resize(wrap.clientWidth, wrap.clientHeight));
     ro.observe(wrap);
     const detach = attachMouse(ctl, focusEditor);
-    const unsub = useWorkbook.subscribe(() => ctl.requestDraw());
+    const unsub = useWorkbook.subscribe((st, prev) => {
+      if (st.revealVersion !== prev.revealVersion) ctl.ensureVisible(st.selection.active);
+      ctl.requestDraw();
+    });
     // Vẽ lại khi font Inter tải xong để chữ không bị đổi font giữa chừng.
     void document.fonts?.ready.then(() => ctl.requestDraw());
     focusEditor();

@@ -1,0 +1,105 @@
+--- a/src/evaluation.rs
++++ b/src/evaluation.rs
+@@ -402,6 +402,10 @@
+     /// formatting at load time, formula helpers) there is no driver to restart
+     /// anything, so cells are simply evaluated on demand.
+     pub(crate) in_pass: bool,
++    /// Bubu patch 0001: whether reads are put on record during the pass. The
++    /// records only serve dynamic arrays (a spill into a cell read as empty);
++    /// a workbook without dynamic anchors cannot spill, so the pass skips them.
++    pub(crate) track_seen: bool,
+     /// Number of restarts the last `evaluate()` needed. For tests and tuning.
+     pub(crate) restarts_in_last_evaluation: u32,
+     /// Number of formulas running right now, that is the depth of the
+@@ -465,6 +469,7 @@
+             seen_ranges: Vec::new(),
+             restart: None,
+             in_pass: false,
++            track_seen: true,
+             restarts_in_last_evaluation: 0,
+             depth: 0,
+             max_depth: default_max_depth(),
+@@ -479,7 +484,7 @@
+     /// See `Model::record_seen`. Here so that a read can be put on record
+     /// while the sheet it was made in is still borrowed.
+     pub(crate) fn record_seen(&mut self, position: CellReferenceIndex, seen: Seen) {
+-        if !self.in_pass {
++        if !self.in_pass || !self.track_seen {
+             return;
+         }
+         if let Some(root) = self.root {
+@@ -531,6 +536,54 @@
+         }
+         self.evaluation.restarts_in_last_evaluation = log.restarts;
+         self.evaluate_conditional_formatting();
++    }
++
++    /// Bubu patch 0002: evaluates only the formula cells in `dirty`; every
++    /// other formula keeps the value it holds and is read as evaluated. The
++    /// caller passes every formula that may depend on what changed (see
++    /// bubu-engine). Falls back to a full `evaluate` and returns false when the
++    /// workbook has dynamic arrays or the partial pass had to be abandoned.
++    pub fn evaluate_cells(&mut self, dirty: &[CellReferenceIndex]) -> bool {
++        self.sync_anchor_order();
++        if !self.evaluation.anchor_order.is_empty() {
++            self.evaluate();
++            return false;
++        }
++        let state = &mut self.evaluation;
++        state.cells.clear();
++        state.stack.clear();
++        state.seen.clear();
++        state.seen_ranges.clear();
++        state.restart = None;
++        state.depth = 0;
++        state.unwinding = false;
++        state.circular.clear();
++        state.in_pass = true;
++        state.track_seen = false;
++        self.clear_variable_stack();
++        self.clear_lambdas();
++        let dirty_keys: HashSet<CellKey, KeyBuild> = dirty.iter().map(|c| key(*c)).collect();
++        for cell in self.formula_positions() {
++            let k = key(cell);
++            if !dirty_keys.contains(&k) {
++                self.evaluation.cells.insert(k, CellState::Evaluated);
++            }
++        }
++        for &cell in dirty {
++            self.evaluation.root = Some(cell);
++            self.evaluate_cell(cell);
++            if self.evaluation.restart.is_some() {
++                break;
++            }
++        }
++        let abandoned = self.evaluation.restart.take().is_some();
++        self.evaluation.in_pass = false;
++        self.evaluation.root = None;
++        if abandoned {
++            self.evaluate();
++            return false;
++        }
++        true
+     }
+ 
+     /// Sets how many formulas deep the evaluation may recurse. A formula that
+@@ -686,7 +739,10 @@
+     /// One pass over the workbook: anchors first, then every formula. Returns
+     /// the reason the pass had to be abandoned, if any.
+     fn run_pass(&mut self, circular_anchors: &[CellKey]) -> Option<Restart> {
++        // Bubu patch 0001: no dynamic anchor, nothing can spill, no records needed.
++        let track_seen = !self.evaluation.anchor_order.is_empty();
+         let state = &mut self.evaluation;
++        state.track_seen = track_seen;
+         state.cells.clear();
+         state.stack.clear();
+         state.seen.clear();
+@@ -1030,7 +1086,7 @@
+         row2: i32,
+         column2: i32,
+     ) {
+-        if !self.evaluation.in_pass || row1 > row2 || column1 > column2 {
++        if !self.evaluation.in_pass || !self.evaluation.track_seen || row1 > row2 || column1 > column2 {
+             return;
+         }
+         if let Some(root) = self.evaluation.root {

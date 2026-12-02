@@ -69,6 +69,7 @@ impl Engine {
     /// Xoá nội dung (giữ định dạng) các ô trong vùng.
     pub fn clear_range(&mut self, range: &CellRange) -> Result<()> {
         for addr in self.cells_in(range)? {
+            let had_formula = self.has_formula(addr);
             let area = Area {
                 sheet: addr.sheet,
                 row: addr.row as i32,
@@ -79,6 +80,7 @@ impl Engine {
             self.model
                 .range_clear_contents(&area)
                 .map_err(EngineError::Engine)?;
+            self.note_change(addr, had_formula);
         }
         Ok(())
     }

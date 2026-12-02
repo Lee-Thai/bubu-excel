@@ -97,3 +97,36 @@ mod tests {
         assert_eq!(CellValue::Error(ErrorKind::Na).kind(), "lỗi");
     }
 }
+
+/// Hai số coi như bằng nhau nếu chỉ lệch do sai số số thực của máy tính
+/// (kiểu 0,1 + 0,2 = 0,30000000000000004): lệch tương đối dưới 1e-12 và
+/// tuyệt đối dưới 0,001. Lệch 0,01 đồng trở lên luôn bị coi là khác.
+pub fn numbers_close(a: f64, b: f64) -> bool {
+    let diff = (a - b).abs();
+    let scale = a.abs().max(b.abs()).max(1.0);
+    diff <= 1e-12 * scale && diff < 1e-3
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::numbers_close;
+
+    #[test]
+    fn only_float_noise_is_ignored() {
+        assert!(numbers_close(0.1 + 0.2, 0.3));
+        assert!(numbers_close(1e12 + 1e-4, 1e12));
+        assert!(!numbers_close(100.1, 100.0));
+        assert!(!numbers_close(1_250_000_000.01, 1_250_000_000.0));
+        assert!(!numbers_close(5e12 + 1.0, 5e12));
+    }
+}
+
+impl CellValue {
+    /// Bằng nhau, số lệch cực nhỏ do làm tròn vẫn tính là bằng.
+    pub fn same_as(&self, other: &CellValue) -> bool {
+        match (self, other) {
+            (CellValue::Number(a), CellValue::Number(b)) => numbers_close(*a, *b),
+            _ => self == other,
+        }
+    }
+}

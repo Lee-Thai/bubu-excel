@@ -1,0 +1,41 @@
+# 0006: Chép ironcalc_base vào vendor/ và sửa để tính lại tăng dần
+Trạng thái: chốt (Sprint 2).
+
+## Vì sao
+IronCalc 0.9.1 chỉ có `Model::evaluate()` tính lại toàn bộ. Hàm tính một ô (`evaluate_cell`) là `pub(crate)`.
+File công nợ (12.718 công thức) mất khoảng 6,6 giây cho mỗi lần tính, nên không thể tính lại sau mỗi lần sửa ô.
+Khi đo bằng `sample`, khoảng 75% thời gian nằm ở `Evaluation::record_seen`. Hàm này ghi lại mọi ô đã đọc để theo dõi vùng tràn của mảng động.
+Workbook không có mảng động thì không cần ghi những thông tin đó.
+
+## Làm gì
+- `vendor/ironcalc_base/`: bản 0.9.1 tải từ crates.io (sha256 ecf55ea346dcda5e0f0034d8300dc2d40ffbcb64e7c4db23bfa1d8a0cf11c738), cộng các bản sửa trong `vendor/patches/`.
+- Cargo.toml gốc có `[patch.crates-io] ironcalc_base = { path = "vendor/ironcalc_base" }`. Crate `ironcalc` (đọc ghi xlsx) vẫn lấy từ crates.io.
+- `vendor/patches/0001-evaluate-cells-skip-seen.patch` (chỉ sửa `src/evaluation.rs`):
+  - Không ghi `seen` khi workbook không có mảng động (cờ `track_seen`).
+  - Thêm `Model::evaluate_cells(dirty)`. Hàm này đánh dấu mọi ô công thức ngoài `dirty` là đã tính, rồi chỉ tính các ô trong `dirty`; ô nào trong `dirty` đọc ô khác trong `dirty` thì IronCalc tự đệ quy.
+  - Nếu có mảng động, hoặc lượt tính phải làm lại, hàm quay về `evaluate()` và trả false.
+- `crates/bubu-engine/src/deps.rs`: đồ thị phụ thuộc dựng từ `parsed_formulas`. Ô có OFFSET, INDIRECT, TODAY, NOW, RAND, CELL, INFO, tên định nghĩa, bảng, vùng ghép `A1:INDEX(...)` thì luôn tính lại. Khi công thức thêm, đổi hay mất thì đồ thị dựng lại khi cần (khoảng 3 ms cho file công nợ).
+
+## Kết quả (bản release, M1)
+| | File 1 | File công nợ |
+| --- | --- | --- |
+| Tính lại toàn bộ | 2 ms -> 1 ms | 6,6 giây -> khoảng 1,2 giây |
+| Sửa một ô số rồi tính lại (`bubu-cli recalc`, 20 lần) | 0,2 ms | trung vị 0,8 ms, lâu nhất 81 ms (870 ô phụ thuộc) |
+| Lệch so với tính lại toàn bộ | 0 | 0 |
+
+Test trong `crates/bubu-engine/src/tests_recalc.rs` so tính lại một phần với tính lại toàn bộ, gồm 60 lượt sửa ngẫu nhiên.
+
+## Cập nhật IronCalc
+1. `scripts/update-ironcalc.sh <phiên bản>`: tải crate, in sha256, áp lại các patch. Nếu patch không áp được thì sửa tay rồi sinh lại file patch (`diff -u` với bản gốc).
+2. Đổi `ironcalc = "<phiên bản>"` trong Cargo.toml.
+3. Chạy `cargo test --workspace`, `bubu-cli recalc` và `bubu-cli compare` trên 2 file mẫu.
+
+Bộ test riêng của ironcalc_base (chạy trong bản chép ra ngoài workspace) có 2 test lỗi:
+- `test_to_from_bytes::errors` lỗi cả ở bản gốc, không do patch.
+- `a_whole_column_read_records_one_rectangle` kiểm cấu trúc `seen` mà patch cố ý bỏ qua khi không có mảng động. Lỗi này đúng như dự kiến.
+
+Có thể gửi bản sửa lên IronCalc (PR công khai) để khỏi phải giữ patch. Việc này chỉ làm khi chủ dự án đồng ý.
+
+## Chỗ IronCalc khác Excel (để sprint sau)
+- `SUMIF(vùng, điều kiện, ô_đầu)`: Excel tự nới vùng tính theo kích thước vùng điều kiện, còn IronCalc trả #VALUE!. Đồ thị phụ thuộc đã tính theo vùng nới.
+- Tham chiếu vòng tròn: IronCalc cho #CIRC!. Excel hiện 0 kèm cảnh báo; LibreOffice cho Err:522.

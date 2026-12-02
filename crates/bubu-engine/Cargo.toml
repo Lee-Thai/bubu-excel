@@ -10,3 +10,6 @@ publish.workspace = true
 bubu-model.workspace = true
 ironcalc.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+rust_xlsxwriter = "0.105.0"

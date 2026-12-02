@@ -18,3 +18,41 @@
 .menu-item:hover {
   background: var(--selection);
 }
+.menu-root {
+  position: relative;
+}
+.menu-item.open {
+  background: var(--selection);
+}
+.menu-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 220px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+.menu-entry {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.menu-entry:hover {
+  background: var(--selection);
+}
+.menu-shortcut {
+  color: var(--text-muted);
+}
