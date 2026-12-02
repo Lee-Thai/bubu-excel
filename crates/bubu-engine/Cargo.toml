@@ -1,0 +1,12 @@
+[package]
+name = "bubu-engine"
+description = "Bọc IronCalc, tính lại, đồ thị phụ thuộc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bubu-model.workspace = true
+ironcalc.workspace = true
+thiserror.workspace = true

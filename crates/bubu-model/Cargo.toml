@@ -1,0 +1,9 @@
+[package]
+name = "bubu-model"
+description = "Cấu trúc workbook, sheet, cell, style, lỗi Excel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

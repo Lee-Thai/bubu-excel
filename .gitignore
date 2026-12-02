@@ -1,0 +1,6 @@
+fixtures/
+*.xlsx
+*.xls
+*.xlsm
+target/
+node_modules/

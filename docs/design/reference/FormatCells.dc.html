@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bubu Excel - Hộp thoại Định dạng ô</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap&amp;subset=vietnamese">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:760px;height:640px;box-sizing:border-box;background:#EEF1F5;color:#1D2330;font:400 14px Inter,system-ui,sans-serif;border:1px solid #B8BFCC;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:52px;flex:none;display:flex;align-items:center;padding:0 24px;font-size:16px;font-weight:600;background:#fff;border-bottom:1px solid #C5CBD6">Định dạng ô</div>
+<div style="flex:none;display:flex;gap:4px;padding:12px 20px 0;background:#E4E8EE;border-bottom:1px solid #C5CBD6;font-size:14px"><span style="padding:10px 18px;border:1px solid #C5CBD6;border-bottom:0;border-radius:8px 8px 0 0;background:#fff;font-weight:600;color:#1D2330;box-shadow:inset 0 3px 0 #2B5FD9">Số</span><span style="padding:10px 18px;border:1px solid #C5CBD6;border-bottom:0;border-radius:8px 8px 0 0;background:#EEF1F5;color:#3A4150">Căn lề</span><span style="padding:10px 18px;border:1px solid #C5CBD6;border-bottom:0;border-radius:8px 8px 0 0;background:#EEF1F5;color:#3A4150">Phông chữ</span><span style="padding:10px 18px;border:1px solid #C5CBD6;border-bottom:0;border-radius:8px 8px 0 0;background:#EEF1F5;color:#3A4150">Viền</span><span style="padding:10px 18px;border:1px solid #C5CBD6;border-bottom:0;border-radius:8px 8px 0 0;background:#EEF1F5;color:#3A4150">Tô màu</span></div>
+<div style="flex:1;min-height:0;display:flex;gap:20px;padding:16px 20px">
+<div style="width:190px;flex:none;display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#4A5160">DANH MỤC</span>
+<div style="background:#fff;border:1px solid #C5CBD6;border-radius:8px;overflow:hidden;font-size:14px"><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Chung</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Số</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Tiền tệ</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;background:#2B5FD9;color:#fff;font-weight:600">Kế toán</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Ngày</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Giờ</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Phần trăm</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Phân số</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Văn bản</div><div style="padding:9px 14px;border-bottom:1px solid #E1E5EB;color:#1D2330">Tuỳ chỉnh</div></div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px">
+<div style="background:#fff;border:1px solid #C5CBD6;border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#4A5160">MẪU</span><span style="font-size:22px;font-variant-numeric:tabular-nums;text-align:right;padding-top:6px;border-top:1px solid #E1E5EB">-4.000.000 ₫</span></div>
+<div style="background:#fff;border:1px solid #C5CBD6;border-radius:8px;padding:14px 16px;display:flex;gap:16px">
+<label style="flex:1;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#3A4150">Số chữ số thập phân<input value="0" style="height:36px;box-sizing:border-box;border:1px solid #9AA3B2;border-radius:6px;padding:0 10px;font:400 14px Inter,system-ui,sans-serif;background:#fff;color:#1D2330"></label>
+<label style="flex:1;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#3A4150">Ký hiệu tiền tệ<input value="₫ (VND)" style="height:36px;box-sizing:border-box;border:1px solid #9AA3B2;border-radius:6px;padding:0 10px;font:400 14px Inter,system-ui,sans-serif;background:#fff;color:#1D2330"></label>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#4A5160">HIỂN THỊ SỐ ÂM</span>
+<div style="background:#fff;border:1px solid #C5CBD6;border-radius:8px;overflow:hidden"><label style="display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 14px;border-bottom:1px solid #E1E5EB;"><span style="width:18px;height:18px;border-radius:50%;border:2px solid #2B5FD9;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none"><span style="width:8px;height:8px;border-radius:50%;background:#2B5FD9"></span></span>-1.234</label><label style="display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 14px;border-bottom:1px solid #E1E5EB;"><span style="width:18px;height:18px;border-radius:50%;border:2px solid #8A8F99;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none"></span>(1.234)</label><label style="display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 14px;"><span style="width:18px;height:18px;border-radius:50%;border:2px solid #8A8F99;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none"></span>-1.234 màu đỏ</label></div></div>
+<label style="display:flex;align-items:center;gap:10px;font-size:14px;background:#fff;border:1px solid #C5CBD6;border-radius:8px;padding:10px 14px"><span style="width:18px;height:18px;border-radius:4px;background:#2B5FD9;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none">✓</span>Dùng dấu chấm ngăn cách hàng nghìn</label>
+<div style="font-size:13px;color:#3A4150;line-height:1.5;background:#E4E8EE;border:1px solid #C5CBD6;border-radius:8px;padding:8px 14px">Số 0 hiển thị là dấu "-", số canh đều hai bên (kiểu kế toán).</div>
+</div>
+</div>
+<div style="height:64px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:0 24px;border-top:1px solid #C5CBD6;background:#E4E8EE">
+<button style="height:38px;padding:0 20px;border:1px solid #9AA3B2;border-radius:8px;background:#fff;font-size:14px;font-weight:500;color:#1D2330;cursor:pointer">Huỷ</button>
+<button style="height:38px;padding:0 24px;border:1px solid #2250B8;border-radius:8px;background:#2B5FD9;font-size:14px;font-weight:600;color:#fff;cursor:pointer">Đồng ý</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

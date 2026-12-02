@@ -1,0 +1,9 @@
+[package]
+name = "bubu-vi"
+description = "So khớp và sắp xếp tiếng Việt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

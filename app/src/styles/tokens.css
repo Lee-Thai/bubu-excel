@@ -1,0 +1,70 @@
+/* Design tokens, nguồn: docs/design/design-tokens.md. Component chỉ dùng biến ở đây. */
+:root {
+  /* Màu */
+  --bg-app: #eef1f5;
+  --bar-dark: #1b2a41;
+  --bar-dark-text: #e8ecf3;
+  --surface: #ffffff;
+  --surface-formula: #f3f5f8;
+  --header-grid: #e4e8ee;
+  --header-selected: #d3e0fb;
+  --tab-bar: #dde2ea;
+  --accent: #2b5fd9;
+  --accent-border: #2250b8;
+  --selection: #e3ecfd;
+  --grid-line: #d3d8e0;
+  --border: #c5cbd6;
+  --border-strong: #b8bfcc;
+  --text: #1d2330;
+  --text-secondary: #3a4150;
+  --text-muted: #4a5160;
+  --negative: #b3261e;
+  --warn: #b7791f;
+  --warn-bg: #fff4d6;
+  --error-bg: #fde7e5;
+  --month-bg: #dce6f7;
+  --row-light: #f0f4fa;
+
+  /* Font */
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-formula: ui-monospace, Menlo, Consolas, monospace;
+  --font-size-grid: 13px;
+  --font-size-dialog: 14px;
+  --font-size-dialog-title: 16px;
+
+  /* Lưới */
+  --cell-height: 26px;
+  --row-header-width: 52px;
+  --col-a-width: 280px;
+  --col-width: 112px;
+
+  /* Thanh */
+  --bar-title: 38px;
+  --bar-menu: 34px;
+  --bar-toolbar: 48px;
+  --bar-formula: 38px;
+  --bar-sheet-tabs: 36px;
+  --bar-status: 26px;
+
+  /* Bo góc */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-dialog: 12px;
+
+  /* Kích thước cửa sổ, hộp thoại */
+  --dialog-format-width: 760px;
+  --dialog-format-height: 640px;
+  --popup-width: 420px;
+  --popup-height: 250px;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-grid);
+}

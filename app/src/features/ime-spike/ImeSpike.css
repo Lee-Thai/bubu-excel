@@ -1,0 +1,40 @@
+.ime-spike h2 {
+  font-size: var(--font-size-dialog-title);
+}
+.ime-spike-grid {
+  position: relative;
+  border: 1px solid var(--border);
+}
+.ime-spike-grid canvas {
+  display: block;
+}
+/* Input nằm đúng trên ô; khi chưa sửa thì trong suốt nhưng vẫn nhận phím. */
+.ime-spike-input {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 6px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: var(--font-size-grid) var(--font-ui);
+  outline: none;
+}
+.ime-spike-input.editing {
+  background: var(--surface);
+  color: var(--text);
+  caret-color: var(--text);
+}
+.ime-spike-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: var(--font-size-dialog);
+}
+.ime-spike-info dt {
+  color: var(--text-muted);
+}
+.ime-spike-info dd {
+  margin: 0;
+}

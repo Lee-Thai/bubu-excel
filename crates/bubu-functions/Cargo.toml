@@ -1,0 +1,11 @@
+[package]
+name = "bubu-functions"
+description = "Hàm bổ sung ngoài IronCalc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bubu-engine.workspace = true
+bubu-vi.workspace = true

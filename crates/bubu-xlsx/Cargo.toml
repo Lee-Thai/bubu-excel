@@ -1,0 +1,11 @@
+[package]
+name = "bubu-xlsx"
+description = "Đọc ghi xlsx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bubu-model.workspace = true
+bubu-engine.workspace = true

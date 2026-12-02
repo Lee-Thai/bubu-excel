@@ -1,0 +1,20 @@
+[package]
+name = "bubu-app"
+description = "Bubu Excel - app Tauri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Tên lib khác tên bin để tránh xung đột trên Windows (cargo#8519).
+name = "bubu_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde.workspace = true
+serde_json.workspace = true
