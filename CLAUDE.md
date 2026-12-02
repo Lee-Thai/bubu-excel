@@ -16,6 +16,7 @@ Mac M1 (aarch64) và Windows x64. Chạy offline. Giao diện tiếng Việt. Đ
 - Frontend chia theo tính năng (app/src/features/<tên>/), dùng chung ở app/src/shared/.
 - Màu, cỡ chữ lấy từ app/src/styles/tokens.css, không gõ cứng mã màu trong component.
 - Mọi chuỗi giao diện tiếng Việt đặt trong app/src/shared/i18n/vi.ts.
+- Commit message và comment trong code viết bằng tiếng Anh. Chuỗi giao diện vẫn tiếng Việt (trong vi.ts); tài liệu trong docs/ và CLAUDE.md viết tiếng Việt.
 - Hàm mới phải có test so với LibreOffice (bubu-cli compare). Mỗi nhóm hàm một file trong bubu-functions.
 - Không commit .xlsx hay fixtures/ (dữ liệu thật của công ty).
 - Mỗi sprint làm trên một nhánh riêng, CI xanh rồi mới gộp. Quyết định kỹ thuật mới thì thêm file vào docs/decisions/.

@@ -1,12 +1,12 @@
-//! Tự kiểm khi mở file: so kết quả engine tính lại với giá trị Excel đã lưu
-//! trong file, để phát hiện ô engine tính khác Excel mà vẫn ra số.
+//! Self-check on open: compares the engine's recalculated results with the values Excel
+//! saved in the file, to catch cells the engine computes differently but still as a number.
 
 use bubu_model::{CellAddr, CellValue};
 
 use crate::deps::DepGraph;
 use crate::{Engine, Result};
 
-/// Một ô engine tính khác giá trị Excel đã lưu.
+/// A cell where the engine differs from the value Excel saved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mismatch {
     pub addr: CellAddr,
@@ -14,11 +14,11 @@ pub struct Mismatch {
     pub engine: CellValue,
 }
 
-/// Giá trị Excel đã lưu của các ô công thức, chụp ngay sau khi mở file (trước khi tính lại).
+/// Values Excel saved for formula cells, captured right after opening (before recalculating).
 pub struct SavedValues(Vec<(CellAddr, CellValue)>);
 
 impl Engine {
-    /// Chụp giá trị hiện tại của mọi ô công thức. Gọi ngay sau `open_xlsx`.
+    /// Captures the current value of every formula cell. Call right after `open_xlsx`.
     pub fn saved_formula_values(&self) -> Result<SavedValues> {
         let mut out = Vec::new();
         for addr in self.cells() {
@@ -29,9 +29,9 @@ impl Engine {
         Ok(SavedValues(out))
     }
 
-    /// Sau khi `recalculate`, liệt kê ô có kết quả khác giá trị Excel đã lưu.
-    /// Bỏ qua ô dùng ngày giờ hoặc số ngẫu nhiên (và ô phụ thuộc vào chúng),
-    /// và số chỉ lệch do làm tròn.
+    /// After `recalculate`, lists cells whose result differs from the value Excel saved.
+    /// Skips cells using date/time or random numbers (and cells depending on them),
+    /// and numbers that differ only by rounding noise.
     pub fn compare_with_saved(&mut self, saved: &SavedValues) -> Result<Vec<Mismatch>> {
         let skip = self
             .graph

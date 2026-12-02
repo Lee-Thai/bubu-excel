@@ -1,10 +1,10 @@
-// Kích thước hàng/cột: mặc định đều nhau, chỉ lưu những hàng/cột đã đổi (lưu thưa),
-// nên tính vị trí của hàng 1.000.000 vẫn nhanh.
+// Row/column sizes: uniform by default, only changed rows/columns are stored (sparse),
+// so computing the position of row 1,000,000 stays fast.
 
 export class AxisSizes {
   private overrides = new Map<number, number>();
   private sorted: number[] = [];
-  /** prefix[i] = tổng (size - default) của sorted[0..=i]. */
+  /** prefix[i] = sum of (size - default) over sorted[0..=i]. */
   private prefix: number[] = [];
 
   constructor(
@@ -32,7 +32,7 @@ export class AxisSizes {
     this.rebuild();
   }
 
-  /** Tổng chênh lệch của các mục đã đổi có chỉ số < i. */
+  /** Total size difference of the changed items with index < i. */
   private deltaBefore(i: number): number {
     let lo = 0;
     let hi = this.sorted.length;
@@ -44,7 +44,7 @@ export class AxisSizes {
     return lo === 0 ? 0 : this.prefix[lo - 1];
   }
 
-  /** Toạ độ mép đầu của mục i (tính từ 1). */
+  /** Start coordinate of item i (counting from 1). */
   start(i: number): number {
     return (i - 1) * this.defaultSize + this.deltaBefore(i);
   }
@@ -57,7 +57,7 @@ export class AxisSizes {
     return this.start(this.count + 1);
   }
 
-  /** Mục chứa toạ độ px (kẹp trong [1, count]). */
+  /** The item containing coordinate px (clamped to [1, count]). */
   indexAt(px: number): number {
     if (px <= 0) return 1;
     let lo = 1;

@@ -1,4 +1,4 @@
-//! In kết quả so sánh. Mặc định không in giá trị ô hay tên sheet.
+//! Prints comparison results. By default never prints cell values or sheet names.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -24,7 +24,7 @@ fn show(v: &CellValue) -> String {
     }
 }
 
-/// In tóm tắt và danh sách ô lệch. `left`/`right` là tên hai nguồn.
+/// Prints a summary and the list of differing cells. `left`/`right` name the two sources.
 pub fn print_diffs(
     diffs: &[Diff],
     formula_cells: &HashSet<CellAddr>,

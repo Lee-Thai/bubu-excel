@@ -1,4 +1,4 @@
-// Địa chỉ ô và giới hạn sheet (giống Excel).
+// Cell addresses and sheet limits (same as Excel).
 
 export const MAX_ROWS = 1_048_576;
 export const MAX_COLS = 16_384;

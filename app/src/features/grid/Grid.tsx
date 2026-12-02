@@ -1,4 +1,4 @@
-// Lưới bảng tính: canvas vẽ, lớp cuộn phía trên nhận chuột, ô input ẩn nhận phím.
+// Spreadsheet grid: a canvas draws, a scroll layer on top takes the mouse, a hidden input takes keys.
 import { useEffect, useMemo, useRef } from "react";
 import { registerGridFocus } from "../../shared/state/focus";
 import { useWorkbook } from "../../shared/state/workbook";
@@ -23,10 +23,10 @@ export function Grid() {
       if (st.revealVersion !== prev.revealVersion) ctl.ensureVisible(st.selection.active);
       ctl.requestDraw();
     });
-    // Vẽ lại khi font Inter tải xong để chữ không bị đổi font giữa chừng.
+    // Redraw once the Inter font has loaded so text does not switch fonts midway.
     void document.fonts?.ready.then(() => ctl.requestDraw());
     focusEditor();
-    // Chỉ bản dev: window.bubuDebugFill(100000) điền dữ liệu giả để thử cuộn.
+    // Dev only: window.bubuDebugFill(100000) fills fake data to test scrolling.
     if (import.meta.env.DEV) {
       (window as unknown as Record<string, unknown>).bubuDebugFill = async (rows: number) => {
         const { backend } = await import("../../shared/api/backend");
@@ -34,7 +34,7 @@ export function Grid() {
         useWorkbook.getState().dataChanged();
       };
       (window as unknown as Record<string, unknown>).bubuGrid = ctl;
-      // VITE_BUBU_FILL_ROWS=100000 npm run tauri dev: tự điền dữ liệu giả khi mở app để thử cuộn.
+      // VITE_BUBU_FILL_ROWS=100000 npm run tauri dev: fills fake data at startup to test scrolling.
       const fill = Number(import.meta.env.VITE_BUBU_FILL_ROWS ?? 0);
       if (fill > 0) void (window as unknown as { bubuDebugFill: (n: number) => Promise<void> }).bubuDebugFill(fill);
     }

@@ -1,4 +1,4 @@
-//! Lệnh Tauri của Bubu Excel.
+//! Bubu Excel's Tauri app.
 
 mod commands;
 mod state;

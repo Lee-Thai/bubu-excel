@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tải ironcalc_base từ crates.io vào vendor/ironcalc_base rồi áp lại các bản sửa
-# của Bubu trong vendor/patches (xem docs/decisions/0006-ironcalc-vendored.md).
+# Downloads ironcalc_base from crates.io into vendor/ironcalc_base, then re-applies
+# Bubu's patches from vendor/patches (see docs/decisions/0006-ironcalc-vendored.md).
 #
-# Cách dùng: scripts/update-ironcalc.sh 0.9.1
-# Sau đó: đổi ironcalc = "<phiên bản>" trong Cargo.toml, chạy cargo test --workspace
-# và bubu-cli compare trên 2 file mẫu trước khi commit.
+# Usage: scripts/update-ironcalc.sh 0.9.1
+# Then: set ironcalc = "<version>" in Cargo.toml, run cargo test --workspace
+# and bubu-cli compare on the 2 sample files before committing.
 set -euo pipefail
 
 VERSION="${1:?Thiếu phiên bản, ví dụ: scripts/update-ironcalc.sh 0.9.1}"

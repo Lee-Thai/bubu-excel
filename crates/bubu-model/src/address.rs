@@ -1,4 +1,4 @@
-/// Địa chỉ một ô. `sheet` tính từ 0; `row`, `col` tính từ 1 như Excel.
+/// A cell address. `sheet` counts from 0; `row`, `col` count from 1 like Excel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CellAddr {
     pub sheet: u32,
@@ -11,7 +11,7 @@ impl CellAddr {
         Self { sheet, row, col }
     }
 
-    /// Dạng A1 không kèm tên sheet, ví dụ "B7".
+    /// A1 notation without the sheet name, e.g. "B7".
     pub fn a1(&self) -> String {
         format!("{}{}", column_to_letters(self.col), self.row)
     }

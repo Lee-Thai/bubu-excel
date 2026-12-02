@@ -1,4 +1,4 @@
-//! `bubu-cli compare`: để LibreOffice mở và tính lại file, rồi so với engine.
+//! `bubu-cli compare`: lets LibreOffice open and recalculate the file, then compares with the engine.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -8,7 +8,7 @@ use bubu_engine::Engine;
 use crate::tempdir::TempDir;
 use crate::{cached, diff, report, Options};
 
-/// Ép LibreOffice luôn tính lại công thức khi mở file xlsx (mặc định nó dùng giá trị lưu sẵn).
+/// Forces LibreOffice to recalculate formulas when opening xlsx (by default it uses the saved values).
 const RECALC_PROFILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item>
@@ -30,7 +30,7 @@ pub fn find_soffice() -> Option<PathBuf> {
     candidates.iter().map(PathBuf::from).find(|p| p.exists())
 }
 
-/// Đường dẫn dạng file:/// cho -env:UserInstallation (Windows cần dấu "/").
+/// A file:/// URL for -env:UserInstallation (Windows needs "/" separators).
 fn file_url(path: &Path) -> String {
     let s = path.to_string_lossy().replace('\\', "/");
     if s.starts_with('/') {
@@ -40,7 +40,7 @@ fn file_url(path: &Path) -> String {
     }
 }
 
-/// Cho LibreOffice tính lại `input` và lưu ra xlsx trong `out`. Trả về đường dẫn file kết quả.
+/// Has LibreOffice recalculate `input` and save it as xlsx in `out`. Returns the output path.
 fn recalc_with_libreoffice(soffice: &Path, input: &Path, out: &TempDir) -> Result<PathBuf, String> {
     let profile = out.path().join("profile");
     let user = profile.join("user");
@@ -48,8 +48,8 @@ fn recalc_with_libreoffice(soffice: &Path, input: &Path, out: &TempDir) -> Resul
     std::fs::write(user.join("registrymodifications.xcu"), RECALC_PROFILE).map_err(|e| e.to_string())?;
     let outdir = out.path().join("out");
     std::fs::create_dir_all(&outdir).map_err(|e| e.to_string())?;
-    // Tên file có dấu tiếng Việt làm LibreOffice lưu sai chỗ (NFC/NFD trên macOS),
-    // nên chép sang tên ASCII trong thư mục tạm.
+    // Vietnamese diacritics in the file name make LibreOffice save to the wrong place (NFC/NFD on macOS),
+    // so copy the file to an ASCII name in the temp directory.
     let source = out.path().join("input.xlsx");
     std::fs::copy(input, &source).map_err(|e| format!("không chép được file: {e}"))?;
 
@@ -83,7 +83,7 @@ pub fn run_compare(opts: &Options) -> Result<bool, String> {
     engine.recalculate();
     let snap = diff::snapshot(&engine)?;
 
-    // File trung gian chứa dữ liệu thật: nằm trong thư mục tạm, xoá khi `tmp` bị drop.
+    // Intermediate files hold real data: they live in the temp dir, deleted when `tmp` is dropped.
     let tmp = TempDir::new("bubu-compare").map_err(|e| e.to_string())?;
     let lo_file = recalc_with_libreoffice(&soffice, &opts.file, &tmp)?;
     let lo = cached::read(&lo_file)?;
@@ -103,8 +103,8 @@ pub fn run_compare(opts: &Options) -> Result<bool, String> {
     );
     let diffs = diff::compare(&snap.values, &lo.values);
 
-    // LibreOffice không phải lúc nào cũng giống Excel. Ô nào engine khớp giá trị Excel
-    // lưu sẵn trong file thì tách riêng, không tính là lỗi của engine.
+    // LibreOffice does not always agree with Excel. Cells where the engine matches the value
+    // Excel saved in the file are reported separately, not counted as engine errors.
     let excel = cached::read(&opts.file)?;
     let empty = bubu_model::CellValue::Empty;
     let (lo_only, real): (Vec<_>, Vec<_>) = diffs

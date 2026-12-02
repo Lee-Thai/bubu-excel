@@ -1,5 +1,5 @@
-// Ô input thật nằm đúng trên ô đang chọn để bộ gõ Telex/VNI hoạt động (decision 0003).
-// Khi không sửa: trong suốt, chỉ nhận phím. Khi sửa: hiện chữ.
+// A real input element placed over the active cell so Telex/VNI input methods work (decision 0003).
+// When not editing it is transparent and only receives keys. When editing it shows the text.
 import { useRef } from "react";
 import { backend } from "../../shared/api/backend";
 import { vi } from "../../shared/i18n/vi";
@@ -24,7 +24,7 @@ export function CellEditor({ ctl }: Props) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // Đang ghép chữ (bộ gõ có sẵn của macOS): để bộ gõ xử lý, không cắt ngang.
+    // Composition in progress (macOS built-in input method): let it finish, do not interrupt.
     if (composing.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
     const st = useWorkbook.getState();
     const mod = isMac ? e.metaKey : e.ctrlKey;

@@ -1,4 +1,4 @@
-// Vẽ lưới lên canvas: chỉ vẽ phần đang nhìn thấy.
+// Draws the grid on the canvas: only the visible part.
 import { columnLetters } from "../../shared/address";
 import { selectionRange, type Pos, type Selection } from "../../shared/state/selection";
 import type { CellCache } from "./cellCache";
@@ -39,7 +39,7 @@ export function visibleRange(vp: Viewport, cols: AxisSizes, rows: AxisSizes): Vi
   };
 }
 
-/** Toạ độ trên màn hình của ô (tính từ góc trên trái canvas). */
+/** Screen rectangle of a cell (from the canvas's top-left corner). */
 export function cellRect(row: number, col: number, vp: Viewport, cols: AxisSizes, rows: AxisSizes) {
   return {
     x: ROW_HEADER_W + cols.start(col) - vp.scrollX,
@@ -58,7 +58,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
   const range = selectionRange(sel);
   const multi = range.firstRow !== range.lastRow || range.firstCol !== range.lastCol;
 
-  // Nền vùng chọn (trừ ô active giữ nền trắng).
+  // Selection background (except the active cell, which stays white).
   if (multi) {
     ctx.fillStyle = theme.selection;
     const r0 = Math.max(range.firstRow, v.firstRow);
@@ -69,7 +69,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
       const a = cellRect(r0, c0, vp, cols, rows);
       const b = cellRect(r1, c1, vp, cols, rows);
       ctx.fillRect(a.x, a.y, b.x + b.w - a.x, b.y + b.h - a.y);
-      // Chọn vùng ô: ô active giữ nền trắng. Chọn cả hàng/cột: tô cả dải (artboard RowSelect).
+      // Cell range selection: the active cell stays white. Whole row/column: fill the whole band (artboard RowSelect).
       if (sel.mode === "cells") {
         const act = cellRect(sel.active.row, sel.active.col, vp, cols, rows);
         ctx.fillStyle = theme.surface;
@@ -78,7 +78,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
     }
   }
 
-  // Đường kẻ ô.
+  // Grid lines.
   ctx.strokeStyle = theme.gridLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -94,7 +94,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
   }
   ctx.stroke();
 
-  // Chữ trong ô.
+  // Cell text.
   ctx.font = font(theme, 400);
   ctx.textBaseline = "middle";
   ctx.fillStyle = theme.text;
@@ -105,7 +105,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
       const rect = cellRect(r, c, vp, cols, rows);
       let clipW = rect.w;
       if (cell.kind === "text") {
-        // Chữ dài tràn sang ô trống bên phải như Excel.
+        // Long text overflows into empty cells to the right, like Excel.
         let next = c + 1;
         const textW = ctx.measureText(cell.text).width + CELL_PAD * 2;
         while (clipW < textW && next <= v.lastCol + 20 && !cache.get(r, next)) {
@@ -134,7 +134,7 @@ function drawCells(d: DrawInput, v: VisibleRange) {
     }
   }
 
-  // Khung xanh: cả hàng/cột thì bao quanh vùng, ô active thì viền 2px.
+  // Blue frame: around the band for whole rows/columns, a 2px border for the active cell.
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 2;
   if (sel.mode !== "cells") {
@@ -168,7 +168,7 @@ function drawHeaderCell(d: DrawInput, x: number, y: number, w: number, h: number
   ctx.font = font(theme, st === "full" ? 700 : st === "partial" ? 600 : 500);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  // Số hàng dài (đến 1048576) thì thu lề cho vừa cột số hàng.
+  // Long row numbers (up to 1048576) get less padding to fit the row header.
   const pad = Math.max(2, Math.min(CELL_PAD, (w - ctx.measureText(label).width) / 2));
   ctx.fillText(label, x + pad, y + h / 2);
 }

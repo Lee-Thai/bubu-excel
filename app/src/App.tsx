@@ -19,7 +19,7 @@ export default function App() {
     void loadSheets();
   }, [loadSheets]);
 
-  // ⌘O / Ctrl+O: mở file. Bắt ở pha capture để lưới không xử lý phím này.
+  // ⌘O / Ctrl+O: open a file. Caught in the capture phase so the grid does not handle the key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = isMac ? e.metaKey : e.ctrlKey;
@@ -33,7 +33,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // Bản tính lại toàn bộ chạy nền sau khi mở file đã xong.
+  // The background full recalculation after opening a file has finished.
   useEffect(() => {
     const off = backend.onRecalculated((done) => useWorkbook.getState().recalculated(done));
     return () => void off.then((f) => f());

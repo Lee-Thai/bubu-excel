@@ -1,4 +1,4 @@
-// Vùng chọn: ô đang chọn (active) và vùng từ anchor tới focus.
+// Selection: the active cell and the range from anchor to focus.
 import type { RangeArg } from "../api/types";
 import { MAX_COLS, MAX_ROWS } from "../address";
 
@@ -55,7 +55,7 @@ export function isSingleCell(sel: Selection): boolean {
   return r.firstRow === r.lastRow && r.firstCol === r.lastCol;
 }
 
-/** Bấm số hàng: chọn cả hàng; giữ Shift để mở rộng từ hàng anchor. */
+/** Clicking a row number selects the whole row; hold Shift to extend from the anchor row. */
 export function selectRows(sel: Selection, row: number, extend: boolean, firstVisibleCol: number): Selection {
   if (extend && sel.mode === "rows") return { ...sel, focus: { row, col: sel.focus.col } };
   const pos = { row, col: firstVisibleCol };

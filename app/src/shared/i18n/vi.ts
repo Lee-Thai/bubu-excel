@@ -1,4 +1,4 @@
-// Mọi chuỗi giao diện tiếng Việt.
+// All Vietnamese UI strings.
 export const vi = {
   appName: "Bubu Excel",
   untitled: "Bảng tính mới",

@@ -1,4 +1,4 @@
-//! Lệnh Tauri gọi từ giao diện. Chỉ chuyển đổi dữ liệu; logic nằm trong crates/.
+//! Tauri commands called from the UI. They only convert data; the logic lives in crates/.
 
 use bubu_engine::Engine;
 use bubu_model::{CellAddr, CellRange, CellValue};
@@ -16,7 +16,7 @@ pub struct SheetInfo {
     pub hidden: bool,
 }
 
-/// Một ô có dữ liệu, gửi cho lưới vẽ.
+/// A cell with data, sent to the grid for drawing.
 #[derive(Serialize)]
 pub struct CellView {
     pub row: u32,
@@ -61,8 +61,8 @@ fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdRes
     f(&mut engine)
 }
 
-/// Như `with_engine` nhưng cho lệnh sửa dữ liệu: đánh dấu workbook đã đổi
-/// (để bản tính lại chạy nền không ghi đè) rồi tính lại các ô bị ảnh hưởng.
+/// Like `with_engine` but for commands that edit data: marks the workbook as changed
+/// (so the background recalculation does not overwrite it), then recalculates affected cells.
 fn edit_engine(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<()>) -> CmdResult<()> {
     let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
     state.bump();
@@ -82,7 +82,7 @@ fn kind_of(v: &CellValue) -> Option<&'static str> {
     }
 }
 
-/// Ô có dữ liệu trong vùng, kèm chữ hiển thị.
+/// Cells with data in the range, with their display text.
 pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<Vec<CellView>> {
     let mut out = Vec::new();
     for addr in engine.cells_in(range).map_err(|e| e.to_string())? {
@@ -129,7 +129,7 @@ pub fn get_cell_input(state: State<'_, AppState>, sheet: u32, row: u32, col: u32
     })
 }
 
-/// Ghi nội dung người dùng gõ vào ô rồi tính lại. Chuỗi rỗng là xoá ô.
+/// Writes what the user typed into the cell, then recalculates. An empty string clears the cell.
 #[tauri::command(async)]
 pub fn set_cell(state: State<'_, AppState>, sheet: u32, row: u32, col: u32, input: String) -> CmdResult<()> {
     edit_engine(&state, |e| {
@@ -172,7 +172,7 @@ pub fn selection_stats(
     })
 }
 
-/// Chỉ có ở bản debug: điền dữ liệu giả để thử cuộn nhiều hàng.
+/// Debug builds only: fills fake data to test scrolling many rows.
 #[cfg(debug_assertions)]
 #[tauri::command(async)]
 pub fn debug_fill_rows(state: State<'_, AppState>, sheet: u32, rows: u32) -> CmdResult<()> {

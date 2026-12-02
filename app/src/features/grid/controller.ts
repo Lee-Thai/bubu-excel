@@ -1,5 +1,5 @@
-// Bộ điều khiển lưới: giữ toạ độ cuộn, kích thước hàng cột, bộ đệm ô và lịch vẽ lại.
-// Đặt ngoài React để cuộn và vẽ không gây render lại component.
+// Grid controller: holds the scroll position, row/column sizes, cell cache and redraw scheduling.
+// Lives outside React so scrolling and drawing do not re-render components.
 import { MAX_COLS, MAX_ROWS } from "../../shared/address";
 import { backend } from "../../shared/api/backend";
 import { useWorkbook } from "../../shared/state/workbook";
@@ -9,7 +9,7 @@ import { cellRect, drawGrid, visibleRange, type Viewport } from "./draw";
 import { AxisSizes } from "./geometry";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
 
-/** Trình duyệt giới hạn kích thước phần tử cuộn, nên co thanh cuộn khi sheet quá cao. */
+/** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
 const MAX_SCROLL_PX = 10_000_000;
 const FETCH_MARGIN_ROWS = 80;
 const FETCH_MARGIN_COLS = 12;
@@ -34,7 +34,7 @@ export class GridController {
     return Math.max(1, (COL_HEADER_H + this.rows.total()) / MAX_SCROLL_PX);
   }
 
-  /** Cập nhật kích thước phần tử cuộn theo tổng kích thước hàng cột. */
+  /** Updates the scroll element's size from the total row and column sizes. */
   updateSpacer() {
     if (!this.spacer) return;
     this.spacer.style.width = `${(ROW_HEADER_W + this.cols.total()) / this.scaleX}px`;
@@ -68,8 +68,8 @@ export class GridController {
     this.requestDraw();
   }
 
-  /** Sự kiện cuộn của thanh cuộn. Nếu vị trí khớp với toạ độ đang có (do chính setScroll đặt)
-   *  thì bỏ qua; nếu lệch hơn 1px thì người dùng đã kéo thanh cuộn. */
+  /** Scroll event of the scrollbar. If the position matches the current one (set by setScroll itself)
+   *  ignore it; if it is more than 1px off, the user dragged the scrollbar. */
   onNativeScroll() {
     const s = this.scroller;
     if (!s) return;
@@ -89,7 +89,7 @@ export class GridController {
     return Math.max(1, Math.floor((this.vp.height - COL_HEADER_H) / this.rows.defaultSize) - 1);
   }
 
-  /** Cuộn để ô nằm trọn trong vùng nhìn thấy. */
+  /** Scrolls so the cell is fully visible. */
   ensureVisible(p: Pos) {
     let { scrollX: x, scrollY: y } = this.vp;
     const viewW = this.vp.width - ROW_HEADER_W;
@@ -134,7 +134,7 @@ export class GridController {
     this.ensureData(st.sheet, st.dataVersion);
   }
 
-  /** Đặt ô input đúng trên ô đang chọn (hoặc ô đang sửa), nới rộng theo chữ khi sửa. */
+  /** Places the input over the active (or edited) cell, widening it to fit the text while editing. */
   private positionEditor(ctx: CanvasRenderingContext2D) {
     const el = this.editor;
     if (!el) return;
@@ -152,7 +152,7 @@ export class GridController {
     el.style.height = `${r.h}px`;
   }
 
-  /** Tải các ô quanh vùng nhìn thấy nếu bộ đệm chưa có. */
+  /** Loads the cells around the visible area if the cache does not have them. */
   private ensureData(sheet: number, version: number) {
     const v = visibleRange(this.vp, this.cols, this.rows);
     if (this.cache.covers(v, version, sheet)) return;

@@ -1,9 +1,9 @@
-//! Mở file xlsx tự tạo bằng dữ liệu giả (không dùng fixtures/) và kiểm các
-//! trường hợp của Sprint 2: nhiều sheet, sheet ẩn, tên sheet có dấu và khoảng
-//! trắng, mã số thuế dạng chữ có số 0 đầu, tiền tố _xlfn, cả cột, vòng tròn.
+//! Opens xlsx files generated with fake data (never fixtures/) and checks the
+//! Sprint 2 cases: several sheets, hidden sheet, sheet names with diacritics and
+//! spaces, tax codes as text with a leading 0, the _xlfn prefix, whole columns, circular refs.
 //!
-//! Đặt BUBU_KEEP_SAMPLE=<đường dẫn.xlsx> để giữ lại file mẫu, rồi chạy
-//! `bubu-cli compare` trên nó để so với LibreOffice.
+//! Set BUBU_KEEP_SAMPLE=<path.xlsx> to keep the sample file, then run
+//! `bubu-cli compare` on it to compare with LibreOffice.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,7 @@ use rust_xlsxwriter::{Formula, Workbook, XlsxError};
 fn build(path: &std::path::Path) -> Result<(), XlsxError> {
     let mut wb = Workbook::new();
 
-    // Sheet 1: bảng giá, tên có dấu và khoảng trắng.
+    // Sheet 1: price list, name with diacritics and spaces.
     let gia = wb.add_worksheet().set_name("Bảng giá T1")?;
     gia.write(0, 0, "Mã")?;
     gia.write(0, 1, "Đơn giá")?;
@@ -26,18 +26,18 @@ fn build(path: &std::path::Path) -> Result<(), XlsxError> {
         gia.write(i as u32 + 1, 1, *price)?;
     }
 
-    // Sheet 2: tên ngắn 'T1' (giống tham chiếu ô), dữ liệu khách hàng giả.
+    // Sheet 2: short name 'T1' (looks like a cell reference), fake customer data.
     let t1 = wb.add_worksheet().set_name("T1")?;
     t1.write(5, 1, 42.0)?; // B6
-    t1.write(0, 0, "0101234567")?; // mã số thuế dạng chữ, có số 0 đầu
-    t1.write(1, 0, 45658.0)?; // ngày 2025-01-01 dạng số
+    t1.write(0, 0, "0101234567")?; // tax code as text, with a leading 0
+    t1.write(1, 0, 45658.0)?; // date 2025-01-01 as a number
 
-    // Sheet 3: ẩn.
+    // Sheet 3: hidden.
     let an = wb.add_worksheet().set_name("Ẩn")?;
     an.set_hidden(true);
     an.write(0, 0, 7.0)?;
 
-    // Sheet 4: sổ chi tiết dùng các hàm chính.
+    // Sheet 4: detail ledger using the main functions.
     let so = wb.add_worksheet().set_name("Sổ chi tiết")?;
     let items = [
         ("SP02", 3.0, "Nhập"),
@@ -46,7 +46,7 @@ fn build(path: &std::path::Path) -> Result<(), XlsxError> {
         ("SP03", 4.0, "Nhập"),
     ];
     for (i, (code, qty, kind)) in items.iter().enumerate() {
-        let r = i as u32 + 6; // từ hàng 7
+        let r = i as u32 + 6; // from row 7
         so.write(r, 0, *code)?;
         so.write(r, 1, *qty)?;
         so.write(r, 2, *kind)?;
@@ -63,8 +63,8 @@ fn build(path: &std::path::Path) -> Result<(), XlsxError> {
         so.write(r, 6, Formula::new("=ROW()"))?;
     }
     let f = |s: &str| Formula::new(s);
-    so.write(0, 8, f("=SUM(E7:E1048576)"))?; // I1: dải mở
-    so.write(0, 9, f("=COUNTIF(C:C,\"Nhập\")"))?; // J1: cả cột
+    so.write(0, 8, f("=SUM(E7:E1048576)"))?; // I1: open-ended range
+    so.write(0, 9, f("=COUNTIF(C:C,\"Nhập\")"))?; // J1: whole column
     so.write(0, 10, f("=SUMIF(C:C,\"Nhập\",B:B)"))?; // K1
     so.write(0, 11, f("=SUMIFS(B:B,C:C,\"Nhập\",B:B,\">2\")"))?; // L1
     so.write(0, 12, f("=COUNTIFS(C:C,\"Nhập\",A:A,\"SP0*\")"))?; // M1
@@ -73,12 +73,12 @@ fn build(path: &std::path::Path) -> Result<(), XlsxError> {
     so.write(0, 15, f("=INDEX('Bảng giá T1'!B2:B4,3)"))?; // P1
     so.write(0, 16, f("=MONTH(T1!A2)"))?; // Q1
     so.write(0, 17, f("=TODAY()>45000"))?; // R1
-    so.write(0, 18, f("=Ẩn!A1*2"))?; // S1: đọc sheet ẩn
-    so.write(0, 19, f("=T1!A1"))?; // T1: mã số thuế qua công thức
-    so.write(1, 20, f("=V2+1"))?; // U2 -> V2 -> U2: vòng tròn
+    so.write(0, 18, f("=Ẩn!A1*2"))?; // S1: reads the hidden sheet
+    so.write(0, 19, f("=T1!A1"))?; // T1: tax code through a formula
+    so.write(1, 20, f("=V2+1"))?; // U2 -> V2 -> U2: circular
     so.write(1, 21, f("=U2+1"))?;
     so.write(1, 22, f("=1/0"))?; // W2
-    so.write(1, 23, f("=NOPE(1)"))?; // X2: hàm không có
+    so.write(1, 23, f("=NOPE(1)"))?; // X2: unknown function
     wb.save(path)
 }
 
@@ -128,9 +128,9 @@ fn main_functions() {
         CellValue::Number(x) => x,
         other => panic!("ô {row},{col}: {other:?}"),
     };
-    // Cột D: giá tra cứu (SP09 không có -> IFNA trả 0).
+    // Column D: looked-up price (SP09 is missing -> IFNA returns 0).
     assert_eq!([n(7, 4), n(8, 4), n(9, 4), n(10, 4)], [3500.5, 1200.0, 0.0, 99.0]);
-    // Cột E: ROUND(B*D/3, 2).
+    // Column E: ROUND(B*D/3, 2).
     assert_eq!(
         [n(7, 5), n(8, 5), n(9, 5), n(10, 5)],
         [3500.5, 4000.0, 0.0, 132.0]
@@ -167,20 +167,20 @@ fn excel_errors_and_circular_reference() {
     assert_eq!(v(&e, 3, 2, 24), CellValue::Error(ErrorKind::Name));
 }
 
-/// Tự kiểm khi mở file: giá trị Excel lưu sẵn sai ở B1 phải bị phát hiện;
-/// ô TODAY() và ô phụ thuộc nó thì bỏ qua.
+/// Self-check on open: the wrong value Excel saved in B1 must be detected;
+/// the TODAY() cell and its dependents are skipped.
 #[test]
 fn compare_with_saved_excel_values() {
     let path = temp_xlsx("verify");
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.write(0, 0, 2.0).unwrap();
-    ws.write(0, 1, Formula::new("=A1*2").set_result("999")).unwrap(); // Excel lưu 999, đúng là 4
+    ws.write(0, 1, Formula::new("=A1*2").set_result("999")).unwrap(); // Excel saved 999, correct is 4
     ws.write(0, 2, Formula::new("=TODAY()").set_result("1")).unwrap();
     ws.write(0, 3, Formula::new("=C1+1").set_result("2")).unwrap();
-    ws.write(0, 4, Formula::new("=A1+1").set_result("3")).unwrap(); // đúng
+    ws.write(0, 4, Formula::new("=A1+1").set_result("3")).unwrap(); // correct
     ws.write(0, 5, Formula::new("=0.1+0.2").set_result("0.3"))
-        .unwrap(); // lệch làm tròn
+        .unwrap(); // rounding noise
     wb.save(&path).unwrap();
 
     let mut e = Engine::open_xlsx(&path).unwrap();

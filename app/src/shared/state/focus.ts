@@ -1,4 +1,4 @@
-// Trả focus về lưới (ô input ẩn) từ các phần khác, ví dụ thanh công thức.
+// Returns focus to the grid (its hidden input) from other parts, e.g. the formula bar.
 let focusGridFn: () => void = () => {};
 
 export function registerGridFocus(fn: () => void) {

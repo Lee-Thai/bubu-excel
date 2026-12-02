@@ -1,4 +1,4 @@
-//! Thư mục tạm tự xoá khi ra khỏi phạm vi (file trung gian sinh từ dữ liệu thật).
+//! Temp directory deleted when it goes out of scope (for intermediate files made from real data).
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};

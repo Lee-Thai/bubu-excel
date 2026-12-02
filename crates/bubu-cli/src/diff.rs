@@ -1,4 +1,4 @@
-//! So hai bộ giá trị ô và phân loại chỗ lệch.
+//! Compares two sets of cell values and classifies the differences.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -7,7 +7,7 @@ use bubu_model::{numbers_close, CellAddr, CellValue};
 
 use crate::cached::Values;
 
-/// Giá trị engine đã tính cùng danh sách ô là công thức.
+/// Values computed by the engine, plus the list of formula cells.
 pub struct Snapshot {
     pub values: Values,
     pub formula_cells: HashSet<CellAddr>,
@@ -31,7 +31,7 @@ pub fn snapshot(engine: &Engine) -> Result<Snapshot, String> {
     })
 }
 
-/// Tên các hàm (không phải nội dung công thức) trong ô, dùng khi báo lệch.
+/// Function names (not the formula text) in a cell, used when reporting differences.
 pub fn functions_in(engine: &Engine, addr: CellAddr) -> Vec<String> {
     let mut names = match engine.formula(addr) {
         Ok(Some(f)) => crate::formulas::function_names(&f),
@@ -43,9 +43,9 @@ pub fn functions_in(engine: &Engine, addr: CellAddr) -> Vec<String> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DiffKind {
-    /// Một bên có giá trị, bên kia trống.
+    /// One side has a value, the other is empty.
     Missing,
-    /// Khác loại (số so với chữ...).
+    /// Different types (number vs text...).
     Type,
     Number,
     Text,
@@ -87,12 +87,12 @@ fn classify(left: &CellValue, right: &CellValue) -> Option<DiffKind> {
     }
 }
 
-/// Hai giá trị coi như bằng nhau (số sai lệch rất nhỏ vẫn tính là bằng).
+/// Whether two values count as equal (tiny floating-point differences are ignored).
 pub fn same(left: &CellValue, right: &CellValue) -> bool {
     classify(left, right).is_none()
 }
 
-/// So từng ô có giá trị ở ít nhất một bên.
+/// Compares every cell that has a value on at least one side.
 pub fn compare(left: &Values, right: &Values) -> Vec<Diff> {
     let addrs: BTreeSet<&CellAddr> = left.keys().chain(right.keys()).collect();
     let empty = CellValue::Empty;

@@ -1,5 +1,5 @@
-//! bubu-engine: bọc IronCalc sau một API riêng để có thể thay engine sau này
-//! (xem docs/decisions/0002-ironcalc-engine.md).
+//! bubu-engine: wraps IronCalc behind our own API so the engine can be replaced later
+//! (see docs/decisions/0002-ironcalc-engine.md).
 
 mod deps;
 mod range;
@@ -31,23 +31,23 @@ pub enum EngineError {
 
 pub type Result<T> = std::result::Result<T, EngineError>;
 
-/// Một workbook đang mở trong engine.
+/// A workbook open in the engine.
 pub struct Engine {
     model: Model<'static>,
-    /// Đồ thị phụ thuộc; None khi công thức đã đổi và cần dựng lại.
+    /// Dependency graph; None when formulas changed and it must be rebuilt.
     graph: Option<DepGraph>,
-    /// Ô đã sửa từ lần tính lại trước.
+    /// Cells edited since the last recalculation.
     changed: Vec<Pos>,
 }
 
-/// Kết quả một lần tính lại.
+/// Outcome of one recalculation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recalc {
-    /// Không có ô nào đổi.
+    /// No cell changed.
     Nothing,
-    /// Chỉ tính lại số ô công thức này.
+    /// Only this many formula cells were recalculated.
     Partial(usize),
-    /// Đã phải tính lại toàn bộ (ví dụ workbook có mảng động).
+    /// Had to recalculate everything (e.g. the workbook has dynamic arrays).
     Full,
 }
 
@@ -74,13 +74,13 @@ impl Engine {
         }
     }
 
-    /// Tính lại toàn bộ workbook.
+    /// Recalculates the whole workbook.
     pub fn recalculate(&mut self) {
         self.model.evaluate();
         self.changed.clear();
     }
 
-    /// Chỉ tính lại các ô bị ảnh hưởng bởi những ô đã sửa từ lần trước.
+    /// Recalculates only the cells affected by edits since the last recalculation.
     pub fn recalculate_changed(&mut self) -> Recalc {
         if self.changed.is_empty() {
             return Recalc::Nothing;
@@ -99,14 +99,14 @@ impl Engine {
         }
     }
 
-    /// Số ô công thức trong đồ thị phụ thuộc (dựng lại nếu cần).
+    /// Number of formula cells in the dependency graph (rebuilt if needed).
     pub fn formula_count(&mut self) -> usize {
         self.graph
             .get_or_insert_with(|| DepGraph::build(&self.model))
             .formula_count()
     }
 
-    /// Ghi nhận ô vừa đổi; nếu công thức thêm hoặc mất thì phải dựng lại đồ thị.
+    /// Records a changed cell; if a formula was added or removed the graph must be rebuilt.
     pub(crate) fn note_change(&mut self, addr: CellAddr, formula_touched: bool) {
         if formula_touched {
             self.graph = None;
@@ -130,7 +130,7 @@ impl Engine {
             .collect()
     }
 
-    /// Sheet nào đang ẩn (hidden hoặc veryHidden trong xlsx), theo thứ tự sheet.
+    /// Which sheets are hidden (hidden or veryHidden in xlsx), in sheet order.
     pub fn sheet_hidden(&self) -> Vec<bool> {
         self.model
             .get_worksheets_properties()
@@ -139,7 +139,7 @@ impl Engine {
             .collect()
     }
 
-    /// Mọi ô có dữ liệu hoặc định dạng, theo thứ tự sheet, hàng, cột.
+    /// Every cell with data or formatting, ordered by sheet, row, column.
     pub fn cells(&self) -> Vec<CellAddr> {
         self.model
             .get_all_cells()
@@ -149,7 +149,7 @@ impl Engine {
             .collect()
     }
 
-    /// Nhập như người dùng gõ vào ô (số, chữ hoặc công thức bắt đầu bằng "=").
+    /// Input as if the user typed into the cell (number, text, or a formula starting with "=").
     pub fn set_input(&mut self, addr: CellAddr, input: &str) -> Result<()> {
         let had_formula = self.has_formula(addr);
         self.model
@@ -169,7 +169,7 @@ impl Engine {
             IcValue::None => CellValue::Empty,
             IcValue::Number(n) => CellValue::Number(n),
             IcValue::Boolean(b) => CellValue::Bool(b),
-            // IronCalc trả lỗi dưới dạng chuỗi; dựa vào kiểu ô để phân biệt với chữ "#N/A".
+            // IronCalc returns errors as strings; use the cell type to tell them from the text "#N/A".
             IcValue::String(s) => match (self.is_error_cell(addr)?, ErrorKind::from_code(&s)) {
                 (true, Some(kind)) => CellValue::Error(kind),
                 (true, None) => CellValue::Error(ErrorKind::Error),
@@ -186,14 +186,14 @@ impl Engine {
         Ok(matches!(t, CellType::ErrorValue))
     }
 
-    /// Công thức của ô (có dấu "=" ở đầu), hoặc None nếu ô không có công thức.
+    /// The cell's formula (with a leading "="), or None if the cell has no formula.
     pub fn formula(&self, addr: CellAddr) -> Result<Option<String>> {
         self.model
             .get_cell_formula(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
 
-    /// IronCalc có biết hàm `name` không. Hàm lạ cho #NAME?, hàm đã biết thì không.
+    /// Whether IronCalc knows function `name`. Unknown functions give #NAME?, known ones do not.
     pub fn supports_function(name: &str) -> bool {
         let Ok(mut probe) = Engine::new_empty() else {
             return false;

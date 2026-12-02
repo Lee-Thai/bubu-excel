@@ -1,4 +1,4 @@
-//! Đọc giá trị đã lưu sẵn trong file (do Excel hoặc LibreOffice tính) bằng calamine.
+//! Reads the values saved in the file (computed by Excel or LibreOffice) with calamine.
 
 use std::collections::BTreeMap;
 use std::path::Path;

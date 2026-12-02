@@ -1,4 +1,4 @@
-// Tab sheet. Thêm, xoá, đổi tên sheet làm ở Sprint 4.
+// Sheet tabs. Adding, deleting and renaming sheets comes in Sprint 4.
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import "./SheetTabs.css";
@@ -18,8 +18,8 @@ export function SheetTabs() {
           key={s.index}
           tabIndex={-1}
           className={s.index === current ? "sheet-tab active" : "sheet-tab"}
-          // Chuyển sheet ngay khi nhấn chuột (như Excel), không chờ "click": trong
-          // WKWebView sự kiện click đôi khi bị mất nên phải bấm hai lần.
+          // Switch sheets on mouse down (like Excel) rather than waiting for "click": in
+          // WKWebView the click event is sometimes lost, forcing a second click.
           onMouseDown={(e) => {
             if (e.button === 0 && s.index !== current) setSheet(s.index);
           }}

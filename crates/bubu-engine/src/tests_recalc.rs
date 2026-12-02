@@ -1,4 +1,4 @@
-//! Tính lại tăng dần phải cho đúng kết quả như tính lại toàn bộ.
+//! Incremental recalculation must give exactly the same results as a full one.
 
 use bubu_model::{CellAddr, CellRange, CellValue};
 
@@ -27,7 +27,7 @@ fn num(e: &Engine, sheet: u32, a1: &str) -> f64 {
     }
 }
 
-/// Tính lại một phần, rồi so mọi ô với kết quả tính lại toàn bộ.
+/// Recalculates partially, then compares every cell with a full recalculation.
 fn recalc_and_check(e: &mut Engine) -> Recalc {
     let r = e.recalculate_changed();
     let cells = e.cells();
@@ -52,7 +52,7 @@ fn chain_and_range_follow_edit() {
     set(&mut e, 0, "A1", "5");
     let r = recalc_and_check(&mut e);
     assert_eq!(num(&e, 0, "D1"), 5.0 + 10.0 + 11.0);
-    // F1 không phụ thuộc A1, chỉ B1, C1, D1, E1 được tính.
+    // F1 does not depend on A1; only B1, C1, D1, E1 are recalculated.
     assert_eq!(r, Recalc::Partial(4));
 }
 
@@ -117,7 +117,7 @@ fn formula_edits_and_clear_rebuild_graph() {
     set(&mut e, 0, "B1", "=A2*10");
     recalc_and_check(&mut e);
     assert_eq!(num(&e, 0, "C1"), 31.0);
-    // Sau khi đổi công thức, sửa A2 phải đến được B1 và C1.
+    // After the formula change, editing A2 must reach B1 and C1.
     set(&mut e, 0, "A2", "4");
     recalc_and_check(&mut e);
     assert_eq!(num(&e, 0, "C1"), 41.0);
@@ -141,7 +141,7 @@ fn let_and_dynamic_array_fall_back_correctly() {
     assert_eq!(num(&e, 0, "D1"), 6.0);
 }
 
-/// Lưới công thức giả ngẫu nhiên, sửa ngẫu nhiên nhiều lần, so với tính toàn bộ.
+/// Pseudo-random formula grid, many random edits, compared with full recalculation.
 #[test]
 fn random_edits_match_full_recalc() {
     let mut seed: u64 = 0x5eed_b0b0;

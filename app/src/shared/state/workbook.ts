@@ -1,12 +1,12 @@
-// Trạng thái giao diện dùng chung giữa lưới, thanh công thức, tab sheet và thanh trạng thái.
+// UI state shared by the grid, formula bar, sheet tabs and status bar.
 import { create } from "zustand";
 import { backend } from "../api/backend";
 import type { RecalcDone, SheetInfo } from "../api/types";
 import { single, type Pos, type Selection } from "./selection";
 
-/** type: bắt đầu bằng gõ phím (mũi tên sẽ ghi và di chuyển);
- *  edit: F2 hoặc bấm đúp (mũi tên di chuyển con trỏ chữ);
- *  formula-bar: đang gõ ở thanh công thức. */
+/** type: started by typing (arrow keys commit and move);
+ *  edit: F2 or double-click (arrow keys move the text caret);
+ *  formula-bar: typing in the formula bar. */
 export type EditSource = "type" | "edit" | "formula-bar";
 
 export interface Editing extends Pos {
@@ -15,41 +15,41 @@ export interface Editing extends Pos {
 }
 
 interface WorkbookState {
-  /** Tên file đang mở, null nếu là bảng tính mới. */
+  /** Name of the open file, null for a new workbook. */
   fileName: string | null;
-  /** Việc đang chạy hiện ở thanh trạng thái (mở file, tính lại nền). */
+  /** Work in progress shown in the status bar (opening a file, background recalculation). */
   busy: "opening" | "recalculating" | null;
-  /** Kết quả tự kiểm so với Excel của lần mở file gần nhất. */
+  /** Result of the self-check against Excel for the most recently opened file. */
   check: RecalcDone | null;
-  /** Tăng khi cần lưới cuộn tới ô đang chọn (ví dụ bấm vào ô lệch). */
+  /** Bumped when the grid must scroll to the active cell (e.g. clicking a mismatching cell). */
   revealVersion: number;
   sheet: number;
   sheets: SheetInfo[];
   selection: Selection;
   editing: Editing | null;
-  /** Tăng mỗi khi dữ liệu đổi để lưới, thanh công thức, thanh trạng thái tải lại. */
+  /** Bumped whenever data changes so the grid, formula bar and status bar reload. */
   dataVersion: number;
   error: string | null;
 
   loadSheets(): Promise<void>;
-  /** Hộp thoại mở file xlsx. */
+  /** Open-xlsx dialog. */
   openFile(): Promise<void>;
-  /** Bản tính lại chạy nền đã xong: tải lại dữ liệu. */
+  /** The background recalculation finished: reload the data. */
   recalculated(done: RecalcDone): void;
-  /** Chuyển sheet, chọn ô và cuộn tới đó. */
+  /** Switches sheet, selects the cell and scrolls to it. */
   goToCell(sheet: number, row: number, col: number): void;
   setSheet(index: number): void;
   setSelection(sel: Selection): void;
   startEdit(text: string, source: EditSource): void;
   updateEdit(text: string): void;
   cancelEdit(): void;
-  /** Ghi ô đang sửa rồi chuyển sang vùng chọn `next` (nếu có). */
+  /** Commits the cell being edited, then moves to selection `next` (if any). */
   commitEdit(next: Selection | null): Promise<void>;
   dataChanged(): void;
   reportError(e: unknown): void;
 }
 
-/** Sheet đầu tiên không ẩn (0 nếu sheet nào cũng ẩn). */
+/** The first visible sheet (0 if every sheet is hidden). */
 export function firstVisibleSheet(sheets: SheetInfo[]): number {
   return sheets.find((s) => !s.hidden)?.index ?? 0;
 }
@@ -143,7 +143,7 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     set({ dataVersion: get().dataVersion + 1 });
   },
   reportError(e) {
-    // Hộp thoại báo lỗi làm ở Sprint 5; tạm ghi ra console.
+    // The error dialog comes in Sprint 5; log to the console for now.
     console.error(e);
     set({ error: e instanceof Error ? e.message : String(e) });
   },

@@ -1,24 +1,24 @@
-//! Đồ thị phụ thuộc giữa các ô công thức, để sau mỗi lần sửa chỉ tính lại
-//! những ô bị ảnh hưởng (xem docs/decisions/0006-ironcalc-vendored.md).
+//! Dependency graph between formula cells, so that after each edit only the
+//! affected cells are recalculated (see docs/decisions/0006-ironcalc-vendored.md).
 //!
-//! Đồ thị dựng từ cây công thức IronCalc đã phân tích (`parsed_formulas`).
-//! Ô nào có tham chiếu không xác định được trước (OFFSET, INDIRECT, tên định
-//! nghĩa, TODAY...) thì coi là "luôn tính lại" để không bao giờ thiếu.
+//! Built from the formula trees IronCalc has already parsed (`parsed_formulas`).
+//! Cells whose references cannot be known in advance (OFFSET, INDIRECT, defined
+//! names, TODAY...) are treated as "always recalculate" so nothing is ever missed.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use ironcalc::base::expressions::parser::Node;
 use ironcalc::base::Model;
 
-/// Vị trí ô theo IronCalc: (sheet, hàng, cột), hàng cột tính từ 1.
+/// Cell position as IronCalc sees it: (sheet, row, column), rows and columns from 1.
 pub(crate) type Pos = (u32, i32, i32);
 
-/// Vùng rộng hơn số cột này thì không chia theo cột mà để chung một danh sách.
+/// Ranges wider than this many columns go in one shared list instead of per-column buckets.
 const WIDE_COLS: i32 = 64;
 const LAST_ROW: i32 = 1_048_576;
 const LAST_COL: i32 = 16_384;
 
-/// Hàm cho kết quả đổi theo thời gian hoặc đọc ô không nằm trong đối số.
+/// Functions whose result changes over time or that read cells not named in their arguments.
 const VOLATILE: &[&str] = &[
     "Today",
     "Now",
@@ -29,10 +29,10 @@ const VOLATILE: &[&str] = &[
     "Cell",
     "Info",
 ];
-/// Hàm cho kết quả khác nhau mỗi lần tính (ngày giờ, ngẫu nhiên): không so với Excel.
+/// Functions giving a different result on every calculation (date/time, random): not compared with Excel.
 const TIME_OR_RANDOM: &[&str] = &["Today", "Now", "Rand", "Randbetween"];
 
-/// Đoạn hàng [đầu, cuối] trong một cột mà một công thức đọc.
+/// A [first, last] row span in one column that a formula reads.
 type RowSpan = (i32, i32, u32);
 
 #[derive(Debug, Clone, Copy)]
@@ -54,18 +54,18 @@ impl Rect {
 
 #[derive(Default)]
 pub(crate) struct DepGraph {
-    /// Ô công thức theo id.
+    /// Formula cells by id.
     formulas: Vec<Pos>,
     ids: HashMap<Pos, u32>,
-    /// Tham chiếu một ô: ô bị đọc -> các công thức đọc nó.
+    /// Single-cell references: cell read -> formulas reading it.
     point: HashMap<Pos, Vec<u32>>,
-    /// Vùng hẹp, chia theo (sheet, cột): (hàng đầu, hàng cuối, công thức).
+    /// Narrow ranges, bucketed by (sheet, column): (first row, last row, formula).
     columns: HashMap<(u32, i32), Vec<RowSpan>>,
-    /// Vùng rộng.
+    /// Wide ranges.
     wide: Vec<(Rect, u32)>,
-    /// Công thức luôn phải tính lại.
+    /// Formulas that must always be recalculated.
     volatile: Vec<u32>,
-    /// Công thức dùng ngày giờ hoặc số ngẫu nhiên.
+    /// Formulas using date/time or random numbers.
     time_or_random: Vec<u32>,
 }
 
@@ -143,18 +143,18 @@ impl DepGraph {
         out.extend(self.wide.iter().filter(|(r, _)| r.contains(pos)).map(|w| w.1));
     }
 
-    /// Các ô công thức cần tính lại khi các ô `changed` đổi: chính chúng (nếu là
-    /// công thức), mọi ô phụ thuộc trực tiếp hay gián tiếp, và ô "luôn tính lại".
+    /// Formula cells to recalculate when the `changed` cells change: the cells themselves (if they
+    /// are formulas), every direct or indirect dependent, and the "always recalculate" cells.
     pub(crate) fn dirty(&self, changed: &[Pos]) -> Vec<Pos> {
         self.closure(&self.volatile, changed)
     }
 
-    /// Ô công thức dùng ngày giờ, số ngẫu nhiên, hoặc phụ thuộc (gián tiếp) vào ô như vậy.
+    /// Formula cells using date/time or random numbers, or depending (indirectly) on such a cell.
     pub(crate) fn time_or_random(&self) -> HashSet<Pos> {
         self.closure(&self.time_or_random, &[]).into_iter().collect()
     }
 
-    /// Công thức `seeds`, ô `changed` (nếu là công thức) và mọi ô phụ thuộc vào chúng.
+    /// The `seeds` formulas, the `changed` cells (if formulas) and every cell depending on them.
     fn closure(&self, seeds: &[u32], changed: &[Pos]) -> Vec<Pos> {
         let mut marked: HashSet<u32> = HashSet::new();
         let mut queue: VecDeque<Pos> = changed.iter().copied().collect();
@@ -184,7 +184,7 @@ impl DepGraph {
     }
 }
 
-/// Gom các vùng mà một công thức đọc, đã đổi tham chiếu tương đối thành tuyệt đối.
+/// Collects the ranges a formula reads, with relative references resolved to absolute ones.
 struct Refs {
     at: Pos,
     rects: Vec<Rect>,
@@ -199,7 +199,7 @@ impl Refs {
         (r.clamp(1, LAST_ROW), c.clamp(1, LAST_COL))
     }
 
-    /// Vùng của một nút tham chiếu (ô hoặc vùng), None nếu không phải tham chiếu.
+    /// The range of a reference node (cell or range), None if it is not a reference.
     fn rect_of(&self, node: &Node) -> Option<Rect> {
         match node {
             Node::ReferenceKind {
@@ -260,8 +260,8 @@ impl Refs {
                 if TIME_OR_RANDOM.contains(&name.as_str()) {
                     self.time_or_random = true;
                 }
-                // SUMIF/AVERAGEIF(vùng, điều kiện, vùng_tính): Excel nới vùng_tính
-                // cho bằng kích thước vùng điều kiện.
+                // SUMIF/AVERAGEIF(range, criteria, sum_range): Excel stretches sum_range
+                // to the size of the criteria range.
                 if matches!(name.as_str(), "Sumif" | "Averageif") && args.len() == 3 {
                     if let (Some(a), Some(s)) = (self.rect_of(&args[0]), self.rect_of(&args[2])) {
                         self.rects.push(Rect {
@@ -291,8 +291,8 @@ impl Refs {
             }
             Node::UnaryKind { right, .. } => self.walk(right),
             Node::ImplicitIntersection { child, .. } => self.walk(child),
-            // Vùng ghép động (A1:INDEX(...)), tên định nghĩa, bảng, vùng tràn:
-            // không biết trước ô nào bị đọc nên luôn tính lại.
+            // Dynamic ranges (A1:INDEX(...)), defined names, tables, spill ranges:
+            // the cells read are not known in advance, so always recalculate.
             Node::OpRangeKind { left, right } => {
                 self.volatile = true;
                 self.walk(left);

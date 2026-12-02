@@ -1,5 +1,5 @@
-// Thanh tiêu đề tối trên Mac (cửa sổ dùng titleBarStyle Overlay, nút đóng/thu nhỏ của macOS
-// nằm đè lên góc trái). Windows dùng thanh tiêu đề của hệ điều hành nên không hiện.
+// Dark title bar on Mac (the window uses titleBarStyle Overlay, so the macOS close/minimise buttons
+// sit over the left corner). Windows uses the OS title bar, so this is not shown there.
 import { vi } from "../../shared/i18n/vi";
 import { isWindows } from "../../shared/platform";
 import "./TitleBar.css";

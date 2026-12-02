@@ -1,10 +1,10 @@
-//! bubu-cli: công cụ cho người phát triển.
+//! bubu-cli: developer tool.
 //!
-//! Bảo mật: mặc định chỉ in số liệu tổng hợp và địa chỉ ô (sheet theo số thứ tự),
-//! không in giá trị ô, tên sheet hay công thức. Thêm --show-values để xem chi tiết
-//! (chỉ người dùng tự chạy, xem CLAUDE.md mục "Bảo mật dữ liệu").
+//! Security: by default only prints summary numbers and cell addresses (sheets by index),
+//! never cell values, sheet names or formulas. Add --show-values to see details
+//! (only when the user runs it themselves; see the "Bảo mật dữ liệu" section of CLAUDE.md).
 
-// Giữ phụ thuộc đầy đủ theo docs/architecture.md (bubu-cli dùng mọi crate).
+// Keep every dependency listed in docs/architecture.md (bubu-cli uses all crates).
 use bubu_format as _;
 use bubu_functions as _;
 use bubu_xlsx as _;
@@ -21,7 +21,7 @@ mod tempdir;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-/// Tuỳ chọn chung của các lệnh.
+/// Options shared by all commands.
 pub struct Options {
     pub file: PathBuf,
     pub show_values: bool,
