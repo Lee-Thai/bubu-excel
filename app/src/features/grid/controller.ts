@@ -1,0 +1,181 @@
+// Bộ điều khiển lưới: giữ toạ độ cuộn, kích thước hàng cột, bộ đệm ô và lịch vẽ lại.
+// Đặt ngoài React để cuộn và vẽ không gây render lại component.
+import { MAX_COLS, MAX_ROWS } from "../../shared/address";
+import { backend } from "../../shared/api/backend";
+import { useWorkbook } from "../../shared/state/workbook";
+import type { Pos } from "../../shared/state/selection";
+import { CellCache } from "./cellCache";
+import { cellRect, drawGrid, visibleRange, type Viewport } from "./draw";
+import { AxisSizes } from "./geometry";
+import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
+
+/** Trình duyệt giới hạn kích thước phần tử cuộn, nên co thanh cuộn khi sheet quá cao. */
+const MAX_SCROLL_PX = 10_000_000;
+const FETCH_MARGIN_ROWS = 80;
+const FETCH_MARGIN_COLS = 12;
+
+export class GridController {
+  vp: Viewport = { width: 0, height: 0, scrollX: 0, scrollY: 0 };
+  cols = new AxisSizes(MAX_COLS, 112, [[1, 280]]);
+  rows = new AxisSizes(MAX_ROWS, 26);
+  cache = new CellCache();
+  canvas: HTMLCanvasElement | null = null;
+  scroller: HTMLDivElement | null = null;
+  spacer: HTMLDivElement | null = null;
+  editor: HTMLInputElement | null = null;
+  private theme: GridTheme | null = null;
+  private frame = 0;
+  private fetchKey = "";
+
+  get scaleX() {
+    return Math.max(1, (ROW_HEADER_W + this.cols.total()) / MAX_SCROLL_PX);
+  }
+  get scaleY() {
+    return Math.max(1, (COL_HEADER_H + this.rows.total()) / MAX_SCROLL_PX);
+  }
+
+  /** Cập nhật kích thước phần tử cuộn theo tổng kích thước hàng cột. */
+  updateSpacer() {
+    if (!this.spacer) return;
+    this.spacer.style.width = `${(ROW_HEADER_W + this.cols.total()) / this.scaleX}px`;
+    this.spacer.style.height = `${(COL_HEADER_H + this.rows.total()) / this.scaleY}px`;
+  }
+
+  resize(width: number, height: number) {
+    this.vp.width = width;
+    this.vp.height = height;
+    const c = this.canvas;
+    if (c) {
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(width * dpr);
+      c.height = Math.round(height * dpr);
+      c.style.width = `${width}px`;
+      c.style.height = `${height}px`;
+    }
+    this.theme = null;
+    this.setScroll(this.vp.scrollX, this.vp.scrollY);
+  }
+
+  setScroll(x: number, y: number) {
+    const maxX = Math.max(0, ROW_HEADER_W + this.cols.total() - this.vp.width);
+    const maxY = Math.max(0, COL_HEADER_H + this.rows.total() - this.vp.height);
+    this.vp.scrollX = Math.min(Math.max(0, x), maxX);
+    this.vp.scrollY = Math.min(Math.max(0, y), maxY);
+    if (this.scroller) {
+      this.scroller.scrollLeft = this.vp.scrollX / this.scaleX;
+      this.scroller.scrollTop = this.vp.scrollY / this.scaleY;
+    }
+    this.requestDraw();
+  }
+
+  /** Sự kiện cuộn của thanh cuộn. Nếu vị trí khớp với toạ độ đang có (do chính setScroll đặt)
+   *  thì bỏ qua; nếu lệch hơn 1px thì người dùng đã kéo thanh cuộn. */
+  onNativeScroll() {
+    const s = this.scroller;
+    if (!s) return;
+    let changed = false;
+    if (Math.abs(s.scrollLeft - this.vp.scrollX / this.scaleX) > 1) {
+      this.vp.scrollX = s.scrollLeft * this.scaleX;
+      changed = true;
+    }
+    if (Math.abs(s.scrollTop - this.vp.scrollY / this.scaleY) > 1) {
+      this.vp.scrollY = s.scrollTop * this.scaleY;
+      changed = true;
+    }
+    if (changed) this.requestDraw();
+  }
+
+  pageRows(): number {
+    return Math.max(1, Math.floor((this.vp.height - COL_HEADER_H) / this.rows.defaultSize) - 1);
+  }
+
+  /** Cuộn để ô nằm trọn trong vùng nhìn thấy. */
+  ensureVisible(p: Pos) {
+    let { scrollX: x, scrollY: y } = this.vp;
+    const viewW = this.vp.width - ROW_HEADER_W;
+    const viewH = this.vp.height - COL_HEADER_H;
+    const top = this.rows.start(p.row);
+    const bottom = this.rows.end(p.row);
+    if (top < y) y = top;
+    else if (bottom > y + viewH) y = bottom - viewH;
+    const left = this.cols.start(p.col);
+    const right = this.cols.end(p.col);
+    if (left < x) x = left;
+    else if (right > x + viewW) x = Math.min(left, right - viewW);
+    if (x !== this.vp.scrollX || y !== this.vp.scrollY) this.setScroll(x, y);
+  }
+
+  requestDraw() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.draw();
+    });
+  }
+
+  private draw() {
+    const ctx = this.canvas?.getContext("2d");
+    if (!ctx || this.vp.width === 0) return;
+    this.theme ??= readTheme();
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const st = useWorkbook.getState();
+    drawGrid({
+      ctx,
+      vp: this.vp,
+      cols: this.cols,
+      rows: this.rows,
+      cache: this.cache,
+      sel: st.selection,
+      editing: st.editing,
+      theme: this.theme,
+    });
+    this.positionEditor(ctx);
+    this.ensureData(st.sheet, st.dataVersion);
+  }
+
+  /** Đặt ô input đúng trên ô đang chọn (hoặc ô đang sửa), nới rộng theo chữ khi sửa. */
+  private positionEditor(ctx: CanvasRenderingContext2D) {
+    const el = this.editor;
+    if (!el) return;
+    const st = useWorkbook.getState();
+    const p = st.editing ?? st.selection.active;
+    const r = cellRect(p.row, p.col, this.vp, this.cols, this.rows);
+    let w = r.w;
+    if (st.editing) {
+      const textW = ctx.measureText(st.editing.text).width + CELL_PAD * 2 + 6;
+      w = Math.min(Math.max(r.w, textW), Math.max(r.w, this.vp.width - r.x));
+    }
+    el.style.left = `${Math.max(r.x, ROW_HEADER_W - r.w)}px`;
+    el.style.top = `${Math.max(r.y, COL_HEADER_H - r.h)}px`;
+    el.style.width = `${w}px`;
+    el.style.height = `${r.h}px`;
+  }
+
+  /** Tải các ô quanh vùng nhìn thấy nếu bộ đệm chưa có. */
+  private ensureData(sheet: number, version: number) {
+    const v = visibleRange(this.vp, this.cols, this.rows);
+    if (this.cache.covers(v, version, sheet)) return;
+    const region = {
+      firstRow: Math.max(1, v.firstRow - FETCH_MARGIN_ROWS),
+      lastRow: Math.min(MAX_ROWS, v.lastRow + FETCH_MARGIN_ROWS),
+      firstCol: Math.max(1, v.firstCol - FETCH_MARGIN_COLS),
+      lastCol: Math.min(MAX_COLS, v.lastCol + FETCH_MARGIN_COLS),
+    };
+    const key = `${sheet}:${version}:${region.firstRow}:${region.lastRow}:${region.firstCol}:${region.lastCol}`;
+    if (key === this.fetchKey) return;
+    this.fetchKey = key;
+    backend
+      .getRange(sheet, region)
+      .then((cells) => {
+        if (this.fetchKey !== key) return;
+        this.cache.replace(region, cells, version, sheet);
+        this.fetchKey = "";
+        this.requestDraw();
+      })
+      .catch((e) => {
+        this.fetchKey = "";
+        useWorkbook.getState().reportError(e);
+      });
+  }
+}

@@ -1,0 +1,12 @@
+.title-bar {
+  height: var(--bar-title);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bar-dark);
+  color: var(--bar-dark-text);
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}

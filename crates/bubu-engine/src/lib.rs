@@ -1,6 +1,10 @@
 //! bubu-engine: bọc IronCalc sau một API riêng để có thể thay engine sau này
 //! (xem docs/decisions/0002-ironcalc-engine.md).
 
+mod range;
+
+pub use range::RangeStats;
+
 use std::path::Path;
 
 use bubu_model::{CellAddr, CellValue, ErrorKind};

@@ -1,0 +1,44 @@
+.formula-bar {
+  height: var(--bar-formula);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  background: var(--surface-formula);
+  border-bottom: 1px solid var(--grid-line);
+}
+.name-box {
+  width: 84px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--grid-line);
+  border-radius: 5px;
+  background: var(--surface);
+  font-weight: 500;
+}
+.fx {
+  width: 22px;
+  text-align: center;
+  font: italic 600 14px Georgia, serif;
+  color: var(--accent);
+}
+.formula-input {
+  flex: 1;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--grid-line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-formula);
+  font-size: var(--font-size-formula);
+  outline: none;
+}
+.formula-input:focus {
+  border-color: var(--accent);
+}

@@ -231,6 +231,8 @@ dependencies = [
 name = "bubu-app"
 version = "0.1.0"
 dependencies = [
+ "bubu-engine",
+ "bubu-model",
  "serde",
  "serde_json",
  "tauri",

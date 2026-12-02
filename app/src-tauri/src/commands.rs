@@ -1,0 +1,202 @@
+//! Lệnh Tauri gọi từ giao diện. Chỉ chuyển đổi dữ liệu; logic nằm trong crates/.
+
+use bubu_engine::Engine;
+use bubu_model::{CellAddr, CellRange, CellValue};
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+use crate::state::AppState;
+
+type CmdResult<T> = Result<T, String>;
+
+#[derive(Serialize)]
+pub struct SheetInfo {
+    pub index: u32,
+    pub name: String,
+}
+
+/// Một ô có dữ liệu, gửi cho lưới vẽ.
+#[derive(Serialize)]
+pub struct CellView {
+    pub row: u32,
+    pub col: u32,
+    pub text: String,
+    /// "number" | "text" | "bool" | "error"
+    pub kind: &'static str,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub struct RangeArg {
+    pub first_row: u32,
+    pub first_col: u32,
+    pub last_row: u32,
+    pub last_col: u32,
+}
+
+impl RangeArg {
+    fn to_range(self, sheet: u32) -> CellRange {
+        CellRange::new(
+            sheet,
+            self.first_row,
+            self.first_col,
+            self.last_row,
+            self.last_col,
+        )
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsView {
+    pub count: usize,
+    pub numeric_count: usize,
+    pub sum: f64,
+    pub average: Option<f64>,
+}
+
+fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<T>) -> CmdResult<T> {
+    let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
+    f(&mut engine)
+}
+
+fn kind_of(v: &CellValue) -> Option<&'static str> {
+    match v {
+        CellValue::Empty => None,
+        CellValue::Text(s) if s.is_empty() => None,
+        CellValue::Number(_) => Some("number"),
+        CellValue::Text(_) => Some("text"),
+        CellValue::Bool(_) => Some("bool"),
+        CellValue::Error(_) => Some("error"),
+    }
+}
+
+/// Ô có dữ liệu trong vùng, kèm chữ hiển thị.
+pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<Vec<CellView>> {
+    let mut out = Vec::new();
+    for addr in engine.cells_in(range).map_err(|e| e.to_string())? {
+        let value = engine.value(addr).map_err(|e| e.to_string())?;
+        if let Some(kind) = kind_of(&value) {
+            let text = engine.display_text(addr).map_err(|e| e.to_string())?;
+            out.push(CellView {
+                row: addr.row,
+                col: addr.col,
+                text,
+                kind,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn sheet_list(state: State<AppState>) -> CmdResult<Vec<SheetInfo>> {
+    with_engine(&state, |e| {
+        Ok(e.sheet_names()
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| SheetInfo {
+                index: i as u32,
+                name,
+            })
+            .collect())
+    })
+}
+
+#[tauri::command]
+pub fn get_range(state: State<AppState>, sheet: u32, range: RangeArg) -> CmdResult<Vec<CellView>> {
+    with_engine(&state, |e| cells_view(e, &range.to_range(sheet)))
+}
+
+#[tauri::command]
+pub fn get_cell_input(state: State<AppState>, sheet: u32, row: u32, col: u32) -> CmdResult<String> {
+    with_engine(&state, |e| {
+        e.input_text(CellAddr::new(sheet, row, col))
+            .map_err(|err| err.to_string())
+    })
+}
+
+/// Ghi nội dung người dùng gõ vào ô rồi tính lại. Chuỗi rỗng là xoá ô.
+#[tauri::command]
+pub fn set_cell(state: State<AppState>, sheet: u32, row: u32, col: u32, input: String) -> CmdResult<()> {
+    with_engine(&state, |e| {
+        let addr = CellAddr::new(sheet, row, col);
+        if input.is_empty() {
+            e.clear_range(&CellRange::new(sheet, row, col, row, col))
+                .map_err(|err| err.to_string())?;
+        } else {
+            e.set_input(addr, &input).map_err(|err| err.to_string())?;
+        }
+        e.recalculate();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn clear_ranges(state: State<AppState>, sheet: u32, ranges: Vec<RangeArg>) -> CmdResult<()> {
+    with_engine(&state, |e| {
+        for r in ranges {
+            e.clear_range(&r.to_range(sheet)).map_err(|err| err.to_string())?;
+        }
+        e.recalculate();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn selection_stats(state: State<AppState>, sheet: u32, ranges: Vec<RangeArg>) -> CmdResult<StatsView> {
+    with_engine(&state, |e| {
+        let ranges: Vec<CellRange> = ranges.iter().map(|r| r.to_range(sheet)).collect();
+        let s = e.stats(&ranges).map_err(|err| err.to_string())?;
+        Ok(StatsView {
+            count: s.count,
+            numeric_count: s.numeric_count,
+            sum: s.sum,
+            average: s.average(),
+        })
+    })
+}
+
+/// Chỉ có ở bản debug: điền dữ liệu giả để thử cuộn nhiều hàng.
+#[cfg(debug_assertions)]
+#[tauri::command]
+pub fn debug_fill_rows(state: State<AppState>, sheet: u32, rows: u32) -> CmdResult<()> {
+    with_engine(&state, |e| {
+        for r in 1..=rows {
+            let set = |e: &mut Engine, c: u32, v: String| e.set_input(CellAddr::new(sheet, r, c), &v);
+            set(e, 1, format!("Dòng thử {r}")).map_err(|err| err.to_string())?;
+            set(e, 2, (r * 1000).to_string()).map_err(|err| err.to_string())?;
+            set(e, 3, ((r % 97) as i64 * -250).to_string()).map_err(|err| err.to_string())?;
+            set(e, 4, format!("Ghi chú {}", r % 13)).map_err(|err| err.to_string())?;
+        }
+        e.recalculate();
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_skips_empty_and_marks_kind() {
+        let mut e = Engine::new_empty().unwrap();
+        e.set_input(CellAddr::new(0, 1, 1), "Nguyễn Văn Á").unwrap();
+        e.set_input(CellAddr::new(0, 1, 2), "12").unwrap();
+        e.set_input(CellAddr::new(0, 2, 1), "=1/0").unwrap();
+        e.recalculate();
+        let v = cells_view(&e, &CellRange::new(0, 1, 1, 5, 5)).unwrap();
+        let kinds: Vec<_> = v
+            .iter()
+            .map(|c| (c.row, c.col, c.kind, c.text.as_str()))
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                (1, 1, "text", "Nguyễn Văn Á"),
+                (1, 2, "number", "12"),
+                (2, 1, "error", "#DIV/0!")
+            ]
+        );
+    }
+}

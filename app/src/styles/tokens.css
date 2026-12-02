@@ -24,10 +24,18 @@
   --error-bg: #fde7e5;
   --month-bg: #dce6f7;
   --row-light: #f0f4fa;
+  --menu-border: #e1e5eb;
+  --tab-border: #bfc6d2;
+  --icon-muted: #5b6270;
+  --status-text: #d5dce8;
+  --shadow-editor: 0 1px 4px rgb(0 0 0 / 15%);
 
   /* Font */
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-formula: ui-monospace, Menlo, Consolas, monospace;
+  --font-size-formula: 12.5px;
+  --font-size-small: 12px;
+  --font-size-tab: 12.5px;
   --font-size-grid: 13px;
   --font-size-dialog: 14px;
   --font-size-dialog-title: 16px;

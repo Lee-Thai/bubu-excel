@@ -1,0 +1,14 @@
+.status-bar {
+  height: var(--bar-status);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--bar-dark);
+  color: var(--status-text);
+  font-size: var(--font-size-small);
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
