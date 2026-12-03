@@ -8,6 +8,7 @@ import { FONT_NAMES, FONT_SIZES } from "../format/palette";
 import { useActiveStyle } from "../format/useActiveStyle";
 import { icons } from "./icons";
 import "./Toolbar.css";
+import { pressClick } from "../../shared/ui/pressClick";
 
 const t = vi.toolbar;
 
@@ -92,10 +93,8 @@ export function Toolbar() {
   return (
     <div
       className="toolbar"
-      onMouseDown={(e) => {
-        // Keep the grid focused, except for dropdown lists which need the click.
-        if (!(e.target instanceof HTMLSelectElement)) e.preventDefault();
-      }}
+      // Keeps the grid focused and makes single clicks reliable (see pressClick).
+      {...pressClick}
     >
       <Btn label={t.undo}>{icons.undo}</Btn>
       <Btn label={t.redo}>{icons.redo}</Btn>

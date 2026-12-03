@@ -85,17 +85,21 @@ export async function autoFitRows(ctl: GridController, first: number, last: numb
 }
 
 /** After an edit or formatting change: rows the user did not size grow to fit wrapped text. */
-export async function refitRows(ctl: GridController, first: number, last: number) {
-  await fitRows(ctl, first, Math.min(last, first + MAX_FIT_ROWS - 1), false);
+/**
+ * `sizedToo`: also grow rows whose height was set by hand or in the file. Used when the
+ * user turns wrapping on, so the wrapped text shows at once instead of being cut off.
+ */
+export async function refitRows(ctl: GridController, first: number, last: number, sizedToo = false) {
+  await fitRows(ctl, first, Math.min(last, first + MAX_FIT_ROWS - 1), false, sizedToo);
 }
 
-async function fitRows(ctl: GridController, first: number, last: number, force: boolean) {
+async function fitRows(ctl: GridController, first: number, last: number, force: boolean, sizedToo = false) {
   const st = useWorkbook.getState();
   const sheet = st.sheet;
   let changed = false;
   try {
     for (let row = first; row <= last; row++) {
-      if (!force && (ctl.customRows.has(row) || ctl.rows.size(row) === 0)) continue;
+      if (!force && ((!sizedToo && ctl.customRows.has(row)) || ctl.rows.size(row) === 0)) continue;
       const px = await neededHeight(ctl, sheet, row);
       // Only grow automatically: the grid font differs from Excel's, so shrinking could undo Excel's own fit.
       if (!force && px <= ctl.rows.size(row)) continue;

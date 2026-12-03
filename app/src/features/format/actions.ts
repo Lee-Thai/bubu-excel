@@ -30,7 +30,9 @@ export async function applyStyle(patch: StylePatch) {
     st.dataChanged();
     const ctl = gridController();
     const affectsHeight = patch.wrap !== undefined || patch.fontSize !== undefined || patch.fontName !== undefined;
-    if (ctl && affectsHeight) await refitRows(ctl, range.firstRow, Math.min(range.lastRow, ctl.lastUsedRow()));
+    // Turning wrap on grows even rows sized by hand, so no text is cut off (only grows, never shrinks).
+    if (ctl && affectsHeight)
+      await refitRows(ctl, range.firstRow, Math.min(range.lastRow, ctl.lastUsedRow()), patch.wrap === true);
   } catch (e) {
     st.reportError(e);
   }

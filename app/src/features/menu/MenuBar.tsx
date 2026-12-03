@@ -5,6 +5,7 @@ import { useWorkbook } from "../../shared/state/workbook";
 import { isMac } from "../../shared/platform";
 import { useFormatDialog } from "../format/dialogState";
 import "./MenuBar.css";
+import { pressClick } from "../../shared/ui/pressClick";
 
 interface Entry {
   label: string;
@@ -48,13 +49,14 @@ export function MenuBar() {
   }, [open]);
 
   return (
-    <nav className="menu-bar" ref={ref} onMouseDown={(e) => e.preventDefault()}>
+    <nav className="menu-bar" ref={ref} {...pressClick}>
       {vi.menu.map((item) => {
         const items = entries(item);
         return (
           <div key={item} className="menu-root">
             <span
               className={open === item ? "menu-item open" : "menu-item"}
+              data-press
               onClick={() => setOpen(open === item || !items ? null : item)}
               onMouseEnter={() => open && items && setOpen(item)}
             >

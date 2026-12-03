@@ -27,7 +27,9 @@ Trạng thái: chốt (Sprint 3).
   - Số ở dạng General thì bớt số lẻ, rồi chuyển sang dạng khoa học (1.23E+08).
   - Các định dạng khác thì hiện ####.
   - Font vẽ trên lưới rộng hơn Calibri thì chữ được nén ngang, để kết quả giống Excel.
-- Chữ tràn sang ô trống bên cạnh. Ô có bật xuống dòng thì hàng tự cao lên, nhưng **chỉ cao thêm, không tự thấp lại**: hàng cao sẵn trong file được giữ nguyên.
+- Chữ tràn sang ô trống bên cạnh. Ô có bật xuống dòng thì hàng tự cao lên, nhưng **chỉ cao thêm, không tự thấp lại**.
+- Khi sửa nội dung ô, hàng đã có chiều cao đặt tay hoặc lưu sẵn trong file thì giữ nguyên, giống Excel.
+- Riêng lúc người dùng **bật** xuống dòng (nút trên thanh công cụ hoặc hộp thoại), mọi hàng trong vùng chọn đều cao thêm cho đủ chữ, kể cả hàng có chiều cao đặt sẵn. Excel thì không làm vậy, nhưng nếu không giãn thì chữ bị cắt mất.
 
 ## Định dạng số
 - Dùng formatter của IronCalc với locale "en" (1,234.50). Sprint 3 không đổi sang dấu kiểu Việt Nam, vì file Excel của công ty đang hiện theo kiểu này.
@@ -35,6 +37,11 @@ Trạng thái: chốt (Sprint 3).
 
 ## Hỏi xác nhận
 - `window.confirm` trong webview của Tauri trên Mac không hiện gì và tự trả lời "có". Vì vậy các câu hỏi (ví dụ gộp ô sẽ mất dữ liệu) đi qua lệnh `ask_confirm`. Lệnh này hiện hộp thoại của hệ điều hành bằng tauri-plugin-dialog. Không được dùng `window.confirm`, `alert` hay `prompt` trong giao diện.
+
+## Click trên thanh công cụ và menu
+- Thanh công cụ, menu và thanh trạng thái chặn `mousedown` để lưới giữ focus bàn phím. Trong webview của Mac, khi đó sự kiện `click` đôi khi bị mất, nên phải bấm hai lần (giống lỗi tab sheet ở Sprint 2).
+- `app/src/shared/ui/pressClick.ts`: nhấn và nhả chuột trên cùng một nút thì tính là một lần bấm. Ta tự gọi `click()` lúc nhả chuột, và bỏ qua `click` gốc nếu nó vẫn đến, để không chạy hai lần.
+- Vùng nào chặn `mousedown` thì dùng `pressClick` thay cho `preventDefault`.
 
 ## Mã định dạng số
 - Định dạng số mới nhận mã từ 164 trở lên (patch 0002, xem 0006).
