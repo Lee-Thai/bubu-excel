@@ -1,22 +1,21 @@
-// Vietnamese menu. File: Open, Save, Save As; Format: Format Cells, merge commands. Other menus get items in later sprints.
+// Vietnamese menu. File: Open, Save, Save As; Edit: undo/redo, clipboard; View: freeze panes; Insert: rows/columns; Format: Format Cells, merge commands; Data: sort, AutoFilter. Other menus get items in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import { isMac } from "../../shared/platform";
 import { mergeSelection, unmergeSelection } from "../format/actions";
 import { useFormatDialog } from "../format/dialogState";
+import { copySelection, pasteSelection } from "../clipboard/actions";
+import { freeze, freezeAtActiveCell, insertAtSelection } from "../structure/actions";
+import { sortSelection, toggleFilter } from "../data/actions";
+import "../../shared/ui/menu.css";
 import "./MenuBar.css";
+import { shortcut, type MenuEntry } from "../../shared/ui/menu";
 import { pressClick } from "../../shared/ui/pressClick";
 
-interface Entry {
-  label: string;
-  shortcut?: string;
-  run(): void;
-}
+const key = shortcut;
 
-const key = (k: string, shift = false) => (isMac ? `${shift ? "⇧" : ""}⌘${k}` : `Ctrl+${shift ? "Shift+" : ""}${k}`);
-
-function entries(menu: string): Entry[] | null {
+function entries(menu: string): MenuEntry[] | null {
   const st = () => useWorkbook.getState();
   if (menu === vi.menu[0]) {
     return [
@@ -25,12 +24,49 @@ function entries(menu: string): Entry[] | null {
       { label: vi.fileMenu.saveAs, shortcut: key("S", true), run: () => void st().saveFileAs() },
     ];
   }
+  if (menu === vi.menu[1]) {
+    const m = vi.editMenu;
+    return [
+      { label: m.undo, shortcut: key("Z"), run: () => void st().undo() },
+      { label: m.redo, shortcut: isMac ? key("Z", true) : key("Y"), run: () => void st().redo() },
+      { label: m.cut, shortcut: key("X"), run: () => void copySelection(true), separator: true },
+      { label: m.copy, shortcut: key("C"), run: () => void copySelection(false) },
+      { label: m.paste, shortcut: key("V"), run: () => void pasteSelection("all") },
+      { label: m.pasteValues, shortcut: key("V", true), run: () => void pasteSelection("values"), separator: true },
+      { label: m.pasteFormulas, run: () => void pasteSelection("formulas") },
+      { label: m.pasteFormats, run: () => void pasteSelection("formats") },
+    ];
+  }
+  if (menu === vi.menu[2]) {
+    const v = vi.viewMenu;
+    return [
+      { label: v.freezeTopRow, run: () => void freeze(1, 0) },
+      { label: v.freezeFirstCol, run: () => void freeze(0, 1) },
+      { label: v.freezePanes, run: () => void freezeAtActiveCell() },
+      { label: v.unfreeze, run: () => void freeze(0, 0), separator: true },
+    ];
+  }
+  if (menu === vi.menu[3]) {
+    const c = vi.contextMenu;
+    return [
+      { label: c.insertRows, run: () => void insertAtSelection("rows") },
+      { label: c.insertCols, run: () => void insertAtSelection("cols") },
+    ];
+  }
   if (menu === vi.menu[4]) {
     const f = vi.formatMenu;
     return [
       { label: f.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() },
       { label: f.merge, run: () => void mergeSelection("center") },
       { label: f.unmerge, run: () => void unmergeSelection() },
+    ];
+  }
+  if (menu === vi.menu[5]) {
+    const d = vi.dataMenu;
+    return [
+      { label: d.sortAsc, run: () => void sortSelection(false) },
+      { label: d.sortDesc, run: () => void sortSelection(true) },
+      { label: d.filter, shortcut: key("L", true), run: () => void toggleFilter(), separator: true },
     ];
   }
   return null;
@@ -75,7 +111,7 @@ export function MenuBar() {
                     key={e.label}
                     type="button"
                     role="menuitem"
-                    className="menu-entry"
+                    className={e.separator ? "menu-entry menu-sep" : "menu-entry"}
                     tabIndex={-1}
                     onClick={() => {
                       setOpen(null);

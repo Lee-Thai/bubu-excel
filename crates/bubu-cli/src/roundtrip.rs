@@ -41,7 +41,7 @@ fn style_diff(a: &CellStyle, b: &CellStyle) -> Vec<&'static str> {
 }
 
 fn open(path: &std::path::Path) -> Result<Engine, String> {
-    Engine::open_xlsx(path).map_err(|e| e.to_string())
+    bubu_xlsx::open_workbook(path)
 }
 
 pub fn run(opts: &Options) -> Result<bool, String> {

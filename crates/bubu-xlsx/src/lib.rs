@@ -4,12 +4,16 @@
 //! save kept (see docs/decisions/0008).
 use bubu_model as _;
 
+mod autofilter;
 mod defaults;
 mod features;
 mod restore;
 mod save;
+mod sheet_plan;
 
+pub use autofilter::{auto_filters, load_auto_filters, open_workbook, FilterPlan};
 pub use defaults::{sheet_defaults, SheetDefaults};
 pub use features::{package_features, FeatureCounts};
 pub use restore::restore_dropped;
 pub use save::{save_workbook, SaveReport};
+pub use sheet_plan::SheetPlan;

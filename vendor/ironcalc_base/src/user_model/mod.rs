@@ -2,6 +2,7 @@
 
 mod autofill;
 mod border;
+mod bubu;
 mod border_utils;
 mod clipboard;
 mod common;
@@ -14,10 +15,12 @@ mod sequence_detector;
 mod ui;
 mod undo_redo;
 
+pub use bubu::HistoryEffect;
 pub use common::UserModel;
 
 #[cfg(test)]
 pub use ui::SelectedView;
 
+pub use clipboard::Clipboard;
 pub use clipboard::ClipboardData;
 pub use common::BorderArea;

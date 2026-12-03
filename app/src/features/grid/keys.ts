@@ -47,3 +47,26 @@ export function navigate(sel: Selection, k: KeyInput, pageRows: number): Selecti
       return null;
   }
 }
+
+/** Excel's Tab-then-Enter: after typing along a row with Tab, Enter goes to the next row
+ *  in the column where the Tabs started. Keeps where that was between keys. */
+export class TabReturn {
+  private start: Pos | null = null;
+
+  /** Adjusts `next` (from `navigate`) for the key, and remembers or forgets the start. */
+  apply(sel: Selection, k: KeyInput, next: Selection | null): Selection | null {
+    const at = sel.active;
+    if (this.start && this.start.row !== at.row) this.start = null;
+    if (k.key === "Tab" && !k.shift) {
+      this.start ??= at;
+      return next;
+    }
+    if (k.key === "Enter" && !k.shift && this.start && next) {
+      const col = this.start.col;
+      this.start = null;
+      return single(clampPos({ row: next.active.row, col }));
+    }
+    if (next) this.start = null;
+    return next;
+  }
+}

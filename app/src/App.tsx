@@ -11,8 +11,12 @@ import { Grid } from "./features/grid/Grid";
 import { SheetTabs } from "./features/sheet-tabs/SheetTabs";
 import { StatusBar } from "./features/status-bar/StatusBar";
 import { FormatDialog } from "./features/format/FormatDialog";
+import { ContextMenu } from "./features/context-menu/ContextMenu";
+import { FilterPopup } from "./features/data/FilterPopup";
+import { toggleFilter } from "./features/data/actions";
 import { useFormatDialog } from "./features/format/dialogState";
 import { toggle } from "./features/format/actions";
+import { clearCopied, copySelection, pasteSelection } from "./features/clipboard/actions";
 import "./App.css";
 
 export default function App() {
@@ -23,12 +27,18 @@ export default function App() {
     void loadSheets();
   }, [loadSheets]);
 
-  // App shortcuts (open, save, formatting). Caught in the capture phase so the grid does not handle the key.
+  // App shortcuts (open, save, undo, formatting). Caught in the capture phase so the grid does not handle the key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Small text fields (sheet rename, filter search) handle their own keys.
+      if (e.target instanceof HTMLElement && e.target.closest("[data-own-keys]")) return;
       const mod = isMac ? e.metaKey : e.ctrlKey;
-      if (!mod || e.altKey) return;
       const st = useWorkbook.getState();
+      if (e.key === "Escape" && !st.editing && st.copied) {
+        clearCopied();
+        return;
+      }
+      if (!mod || e.altKey) return;
       const k = e.key.toLowerCase();
       const dialogOpen = useFormatDialog.getState().open;
       const run: Record<string, (() => void) | undefined> = {
@@ -38,6 +48,14 @@ export default function App() {
         b: e.shiftKey || dialogOpen ? undefined : () => void toggle("bold"),
         i: e.shiftKey || dialogOpen ? undefined : () => void toggle("italic"),
         u: e.shiftKey || dialogOpen ? undefined : () => void toggle("underline"),
+        // While typing in a cell, the text field undoes its own typing.
+        z: st.editing || dialogOpen ? undefined : () => void (e.shiftKey ? st.redo() : st.undo()),
+        y: e.shiftKey || st.editing || dialogOpen ? undefined : () => void st.redo(),
+        // While typing in a cell, the text field copies and pastes its own text.
+        c: e.shiftKey || st.editing || dialogOpen ? undefined : () => void copySelection(false),
+        x: e.shiftKey || st.editing || dialogOpen ? undefined : () => void copySelection(true),
+        v: st.editing || dialogOpen ? undefined : () => void pasteSelection(e.shiftKey ? "values" : "all"),
+        l: !e.shiftKey || st.editing || dialogOpen ? undefined : () => void toggleFilter(),
       };
       const action = run[k] ?? (e.code === "Digit1" ? run["1"] : undefined);
       if (action) {
@@ -66,6 +84,8 @@ export default function App() {
       <SheetTabs />
       <StatusBar />
       <FormatDialog />
+      <ContextMenu />
+      <FilterPopup />
     </div>
   );
 }

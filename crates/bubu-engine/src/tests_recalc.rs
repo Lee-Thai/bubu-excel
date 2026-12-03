@@ -70,7 +70,7 @@ fn edit_far_down_a_whole_column() {
 #[test]
 fn cross_sheet_and_lookup() {
     let mut e = Engine::new_empty().unwrap();
-    e.model.add_sheet("Bảng giá").unwrap();
+    e.model_mut().add_sheet("Bảng giá").unwrap();
     set(&mut e, 1, "A1", "SP01");
     set(&mut e, 1, "B1", "100");
     set(&mut e, 1, "A2", "SP02");
@@ -152,7 +152,7 @@ fn random_edits_match_full_recalc() {
         seed % n
     };
     let mut e = Engine::new_empty().unwrap();
-    e.model.add_sheet("Sổ 2").unwrap();
+    e.model_mut().add_sheet("Sổ 2").unwrap();
     let cols = ["A", "B", "C", "D", "E", "F"];
     let cell = |rand: &mut dyn FnMut(u64) -> u64| {
         let sheet = rand(2) as u32;

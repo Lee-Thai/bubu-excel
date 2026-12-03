@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 use bubu_engine::Engine;
 
+use crate::autofilter::filter_plan;
 use crate::restore::restore_dropped;
+use crate::sheet_plan::SheetPlan;
 
 /// What a save did besides writing the cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,13 +47,28 @@ fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
 /// from (may equal `target`); settings IronCalc does not keep are copied from it.
 pub fn save_workbook(engine: &Engine, original: Option<&Path>, target: &Path) -> Result<SaveReport, String> {
     let mut bytes = engine.xlsx_bytes().map_err(|e| e.to_string())?;
+    let plans: Vec<SheetPlan> = engine
+        .sheets()
+        .into_iter()
+        .enumerate()
+        .map(|(i, s)| SheetPlan {
+            original: engine.original_sheet_name(s.id).map(str::to_string),
+            auto_filter: filter_plan(engine, i as u32),
+            name: s.name,
+            tab_color: s.color,
+        })
+        .collect();
+    let orig = original.and_then(|p| fs::read(p).ok());
     let mut restored = false;
-    if let Some(orig) = original.and_then(|p| fs::read(p).ok()) {
-        // If the original cannot be read as xlsx, the plain engine output is still a valid file.
-        if let Ok(b) = restore_dropped(&orig, &bytes) {
-            bytes = b;
-            restored = true;
-        }
+    // If the original cannot be read as xlsx, put back nothing from it (the engine output is still valid).
+    if let Some(b) = orig
+        .as_deref()
+        .and_then(|o| restore_dropped(Some(o), &bytes, &plans).ok())
+    {
+        bytes = b;
+        restored = true;
+    } else if let Ok(b) = restore_dropped(None, &bytes, &plans) {
+        bytes = b;
     }
     write_atomic(target, &bytes)?;
     Ok(SaveReport { restored })

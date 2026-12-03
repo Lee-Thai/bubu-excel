@@ -8,7 +8,7 @@ use crate::{Engine, EngineError, Result};
 impl Engine {
     /// The workbook as an xlsx package.
     pub fn xlsx_bytes(&self) -> Result<Vec<u8>> {
-        let writer = ironcalc::export::save_xlsx_to_writer(&self.model, Cursor::new(Vec::new()))
+        let writer = ironcalc::export::save_xlsx_to_writer(self.model(), Cursor::new(Vec::new()))
             .map_err(|e| EngineError::Save(e.to_string()))?;
         Ok(writer.into_inner())
     }

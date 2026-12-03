@@ -73,10 +73,13 @@ pub struct LayoutView {
     pub columns: Vec<AxisView>,
     pub rows: Vec<AxisView>,
     pub merged: Vec<RangeView>,
+    pub frozen_rows: u32,
+    pub frozen_cols: u32,
 }
 
 pub fn layout_view(engine: &Engine, sheet: u32, defaults: SheetDefaults) -> CmdResult<LayoutView> {
     let l = engine.sheet_layout(sheet).map_err(|e| e.to_string())?;
+    let (frozen_rows, frozen_cols) = engine.frozen(sheet).map_err(|e| e.to_string())?;
     let axis = |a: &bubu_engine::AxisSize, px: f64| AxisView {
         first: a.first,
         last: a.last,
@@ -90,13 +93,21 @@ pub fn layout_view(engine: &Engine, sheet: u32, defaults: SheetDefaults) -> CmdR
         columns: l.columns.iter().map(|c| axis(c, col_px(c.size))).collect(),
         rows: l.rows.iter().map(|r| axis(r, row_px(r.size))).collect(),
         merged: l.merged.iter().map(RangeView::from).collect(),
+        frozen_rows,
+        frozen_cols,
     })
 }
 
 #[tauri::command(async)]
 pub fn sheet_layout(state: State<'_, AppState>, sheet: u32) -> CmdResult<LayoutView> {
-    let defaults = state.sheet_defaults(sheet);
-    with_engine(&state, |e| layout_view(e, sheet, defaults))
+    with_engine(&state, |e| {
+        let id = e
+            .sheets()
+            .get(sheet as usize)
+            .map(|s| s.id)
+            .ok_or("không có sheet này")?;
+        layout_view(e, sheet, state.sheet_defaults(id))
+    })
 }
 
 #[tauri::command(async)]
@@ -130,9 +141,9 @@ pub fn merge_loses_data(state: State<'_, AppState>, sheet: u32, range: RangeArg)
 }
 
 #[tauri::command(async)]
-pub fn merge_cells(state: State<'_, AppState>, sheet: u32, range: RangeArg) -> CmdResult<()> {
+pub fn merge_cells(state: State<'_, AppState>, sheet: u32, range: RangeArg, center: bool) -> CmdResult<()> {
     edit_engine(&state, |e| {
-        e.merge_cells(&range.to_range(sheet))
+        e.merge_cells(&range.to_range(sheet), center)
             .map_err(|err| err.to_string())
     })
 }

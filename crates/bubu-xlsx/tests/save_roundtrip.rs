@@ -99,7 +99,7 @@ fn check_xml_parts(path: &PathBuf) {
 #[test]
 fn save_puts_back_dropped_settings() {
     let orig = sample();
-    let engine = Engine::open_xlsx(&orig).unwrap();
+    let engine = bubu_xlsx::open_workbook(&orig).unwrap();
     let saved = temp("saved");
     let report = bubu_xlsx::save_workbook(&engine, Some(&orig), &saved).unwrap();
     assert!(report.restored);

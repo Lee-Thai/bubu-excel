@@ -13,8 +13,10 @@ use crate::{Engine, EngineError, Result};
 /// Most cells a single formatting change may touch (whole columns are limited
 /// to the rows actually in use, so this is only hit by huge explicit ranges).
 const MAX_STYLED_CELLS: u64 = 2_000_000;
-const LAST_ROW: u32 = 1_048_576;
-const LAST_COL: u32 = 16_384;
+/// More whole rows/columns than this at once (a whole-sheet selection) only format the cells.
+const MAX_STYLED_LINES: u32 = 100_000;
+pub(crate) const LAST_ROW: u32 = 1_048_576;
+pub(crate) const LAST_COL: u32 = 16_384;
 
 fn h_from(a: &HorizontalAlignment) -> HAlign {
     match a {
@@ -114,8 +116,8 @@ fn border_to(b: &Option<BorderLine>) -> Option<BorderItem> {
 }
 
 impl Engine {
-    fn rgb(&self, c: &Color) -> Option<String> {
-        let s = c.to_rgb(&self.model.workbook.theme);
+    pub(crate) fn rgb(&self, c: &Color) -> Option<String> {
+        let s = c.to_rgb(&self.model().workbook.theme);
         (!s.is_empty()).then(|| s.to_uppercase())
     }
 
@@ -129,7 +131,7 @@ impl Engine {
     /// The formatting of a cell (from the cell, its row or its column).
     pub fn cell_style(&self, addr: CellAddr) -> Result<CellStyle> {
         let s = self
-            .model
+            .model()
             .get_style_for_cell(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)?;
         let align = s.alignment.clone().unwrap_or_default();
@@ -158,6 +160,7 @@ impl Engine {
     /// Applies `patch` to every cell of the ranges. Whole rows/columns only
     /// touch the part of the sheet in use.
     pub fn apply_style(&mut self, ranges: &[CellRange], patch: &StylePatch) -> Result<()> {
+        let mut styled = Vec::new();
         for range in ranges {
             // Whole rows/columns only cover the part of the sheet in use.
             let (max_row, max_col) = self.used_extent(range.sheet)?;
@@ -179,17 +182,29 @@ impl Engine {
             }
             for row in range.first_row..=last_row {
                 for col in range.first_col..=last_col {
-                    self.patch_cell(CellAddr::new(range.sheet, row, col), patch)?;
+                    let (r, c) = (row as i32, col as i32);
+                    styled.push((range.sheet, r, c, self.patched(range.sheet, r, c, patch)?));
                 }
             }
         }
-        Ok(())
+        self.grouped(|e| {
+            e.user.set_cells_style(&styled).map_err(EngineError::Engine)?;
+            for range in ranges {
+                // Whole rows (or columns) also keep the format for cells filled later.
+                if range.first_col == 1 && range.last_col >= LAST_COL && range.last_row < LAST_ROW {
+                    e.style_lines(range, true, patch)?;
+                } else if range.first_row == 1 && range.last_row >= LAST_ROW && range.last_col < LAST_COL {
+                    e.style_lines(range, false, patch)?;
+                }
+            }
+            Ok(())
+        })
     }
 
     /// Last row and column holding a cell in `sheet` (at least 1).
-    fn used_extent(&self, sheet: u32) -> Result<(u32, u32)> {
+    pub(crate) fn used_extent(&self, sheet: u32) -> Result<(u32, u32)> {
         let ws = self
-            .model
+            .model()
             .workbook
             .worksheet(sheet)
             .map_err(EngineError::Engine)?;
@@ -200,12 +215,45 @@ impl Engine {
         Ok(max)
     }
 
-    fn patch_cell(&mut self, addr: CellAddr, p: &StylePatch) -> Result<()> {
-        let (sheet, row, col) = (addr.sheet, addr.row as i32, addr.col as i32);
-        let mut s: Style = self
-            .model
+    /// The cell's style with `p` applied.
+    fn patched(&self, sheet: u32, row: i32, col: i32, p: &StylePatch) -> Result<Style> {
+        let s: Style = self
+            .model()
             .get_style_for_cell(sheet, row, col)
             .map_err(EngineError::Engine)?;
+        Ok(patch_style(s, p))
+    }
+
+    /// Formats whole rows (or columns) themselves, so cells filled there later get `patch`.
+    fn style_lines(&mut self, range: &CellRange, rows: bool, patch: &StylePatch) -> Result<()> {
+        let (first, last) = if rows {
+            (range.first_row, range.last_row)
+        } else {
+            (range.first_col, range.last_col)
+        };
+        if last - first >= MAX_STYLED_LINES {
+            return Ok(());
+        }
+        let mut lines = Vec::new();
+        for i in first..=last {
+            let i = i as i32;
+            let current = if rows {
+                self.model().get_row_style(range.sheet, i)
+            } else {
+                self.model().get_column_style(range.sheet, i)
+            }
+            .map_err(EngineError::Engine)?;
+            lines.push((i, patch_style(current.unwrap_or_default(), patch)));
+        }
+        self.user
+            .set_lines_style(range.sheet, rows, &lines)
+            .map_err(EngineError::Engine)
+    }
+}
+
+/// `s` with the patch applied.
+fn patch_style(mut s: Style, p: &StylePatch) -> Style {
+    {
         if let Some(v) = &p.font_name {
             s.font.name = v.clone();
         }
@@ -264,8 +312,6 @@ impl Engine {
         if let Some(v) = &p.border_bottom {
             s.border.bottom = border_to(v);
         }
-        self.model
-            .set_cell_style(sheet, row, col, &s)
-            .map_err(EngineError::Engine)
     }
+    s
 }

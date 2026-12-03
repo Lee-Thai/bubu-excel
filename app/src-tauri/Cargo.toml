@@ -22,3 +22,4 @@ bubu-xlsx.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"

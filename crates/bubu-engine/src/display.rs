@@ -70,7 +70,7 @@ impl Engine {
     pub fn cell_display(&self, addr: CellAddr) -> Result<CellDisplay> {
         let (sheet, row, col) = (addr.sheet, addr.row as i32, addr.col as i32);
         let value = self
-            .model
+            .model()
             .get_cell_value_by_index(sheet, row, col)
             .map_err(EngineError::Engine)?;
         let ironcalc::base::cell::CellValue::Number(n) = value else {
@@ -80,7 +80,7 @@ impl Engine {
             });
         };
         let num_fmt = self
-            .model
+            .model()
             .get_style_for_cell(sheet, row, col)
             .map_err(EngineError::Engine)?
             .num_fmt;

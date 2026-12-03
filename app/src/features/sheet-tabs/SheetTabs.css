@@ -37,3 +37,29 @@
   font-weight: 600;
   box-shadow: inset 0 3px 0 var(--accent);
 }
+.sheet-tab[style] {
+  box-shadow: inset 0 -3px 0 var(--tab-color);
+}
+.sheet-tab.active[style] {
+  box-shadow:
+    inset 0 3px 0 var(--accent),
+    inset 0 -3px 0 var(--tab-color);
+}
+.sheet-tab.drop-target {
+  border-left: 2px solid var(--accent);
+}
+.sheet-rename {
+  cursor: text;
+  background: var(--surface);
+  color: var(--text);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sheet-color-popover {
+  position: fixed;
+  z-index: 50;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}

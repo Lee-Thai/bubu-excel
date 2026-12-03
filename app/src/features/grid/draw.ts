@@ -1,18 +1,24 @@
 // Draws the grid on the canvas: only the visible part.
 import { columnLetters } from "../../shared/address";
 import { selectionRange, type Pos, type Selection } from "../../shared/state/selection";
-import type { RangeArg } from "../../shared/api/types";
+import type { FilterView, RangeArg } from "../../shared/api/types";
 import type { CellCache } from "./cellCache";
 import { drawCellLayer } from "./cells";
 import type { MergedCells } from "./merged";
 import type { AxisSizes } from "./geometry";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, type GridTheme } from "./theme";
+import { handleRect } from "./fillHandle";
+import { frozenPx, panes } from "./panes";
+import { drawFilterButtons } from "./filterButtons";
 
 export interface Viewport {
   width: number;
   height: number;
   scrollX: number;
   scrollY: number;
+  /** Frozen rows and columns (see panes.ts). */
+  freezeRows: number;
+  freezeCols: number;
 }
 
 export interface DrawInput {
@@ -24,6 +30,12 @@ export interface DrawInput {
   merged: MergedCells;
   sel: Selection;
   editing: Pos | null;
+  /** Range copied or cut on this sheet: drawn with a dashed frame. */
+  copied: RangeArg | null;
+  /** Range the fill handle is being dragged over. */
+  fillPreview: RangeArg | null;
+  /** AutoFilter of the sheet: ▾ buttons on its first row. */
+  filter: FilterView | null;
   theme: GridTheme;
 }
 
@@ -65,7 +77,7 @@ export function rangeRect(r: RangeArg, vp: Viewport, cols: AxisSizes, rows: Axis
 }
 
 /** Selection tint over the cells (multiplied, so fills and text show through); the active cell stays clear. */
-function drawSelection(d: DrawInput) {
+function drawSelection(d: DrawInput, v: VisibleRange) {
   const { ctx, vp, cols, rows, sel, theme, merged } = d;
   const range = selectionRange(sel);
   const multi = range.firstRow !== range.lastRow || range.firstCol !== range.lastCol;
@@ -83,7 +95,6 @@ function drawSelection(d: DrawInput) {
     shown.firstCol === active.firstCol &&
     shown.lastCol === active.lastCol;
   if (multi && !sameAsActive) {
-    const v = visibleRange(vp, cols, rows);
     const clipped = {
       firstRow: Math.max(shown.firstRow, v.firstRow),
       lastRow: Math.min(shown.lastRow, v.lastRow),
@@ -113,6 +124,43 @@ function drawSelection(d: DrawInput) {
   } else if (!d.editing) {
     ctx.strokeRect(act.x + 1, act.y + 1, act.w - 2, act.h - 2);
   }
+  if (sel.mode === "cells" && !d.editing) {
+    // Frame around the whole range, and the fill handle at its corner.
+    if (multi && !sameAsActive) {
+      const a = rangeRect(shown, vp, cols, rows);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
+    }
+    const h = handleRect(shown, vp, cols, rows);
+    if (h) {
+      ctx.fillStyle = theme.surface;
+      ctx.fillRect(h.x - 1, h.y - 1, h.w + 2, h.h + 2);
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+    }
+  }
+  if (d.fillPreview) {
+    const a = rangeRect(d.fillPreview, vp, cols, rows);
+    ctx.save();
+    ctx.strokeStyle = theme.textSecondary;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 2]);
+    ctx.strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
+    ctx.restore();
+  }
+}
+
+/** Dashed frame around the copied range, like Excel's (without the animation). */
+function drawCopied(d: DrawInput) {
+  if (!d.copied) return;
+  const { ctx, vp, cols, rows, theme } = d;
+  const a = rangeRect(d.copied, vp, cols, rows);
+  ctx.save();
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 3]);
+  ctx.strokeRect(a.x + 1, a.y + 1, a.w - 2, a.h - 2);
+  ctx.restore();
 }
 
 type HeaderState = "none" | "partial" | "full";
@@ -142,7 +190,7 @@ function drawHeaderCell(d: DrawInput, x: number, y: number, w: number, h: number
 }
 
 function drawHeaders(d: DrawInput, v: VisibleRange) {
-  const { ctx, vp, cols, rows, sel } = d;
+  const { vp, cols, rows, sel } = d;
   for (let c = v.firstCol; c <= v.lastCol; c++) {
     if (cols.size(c) === 0) continue;
     const x = ROW_HEADER_W + cols.start(c) - vp.scrollX;
@@ -153,22 +201,55 @@ function drawHeaders(d: DrawInput, v: VisibleRange) {
     const y = COL_HEADER_H + rows.start(r) - vp.scrollY;
     drawHeaderCell(d, 0, y, ROW_HEADER_W, rows.size(r), String(r), headerState(sel, "row", r));
   }
-  drawHeaderCell(d, 0, 0, ROW_HEADER_W, COL_HEADER_H, "", sel.mode === "all" ? "full" : "none");
-  ctx.lineWidth = 1;
 }
 
 export function drawGrid(d: DrawInput) {
   const { ctx, vp, theme } = d;
   ctx.fillStyle = theme.surface;
   ctx.fillRect(0, 0, vp.width, vp.height);
-  const v = visibleRange(vp, d.cols, d.rows);
-  ctx.save();
+  const all = panes(vp, d.cols, d.rows);
+  for (const p of all) {
+    const pd = { ...d, vp: p.vp };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h);
+    ctx.clip();
+    drawCellLayer(pd, p.v);
+    if (d.filter) drawFilterButtons(ctx, d.filter, vp, d.cols, d.rows, theme, p.v.firstCol, p.v.lastCol);
+    drawSelection(pd, p.v);
+    drawCopied(pd);
+    ctx.restore();
+    // Headers of this pane's columns and rows.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip.x, 0, p.clip.w, COL_HEADER_H);
+    ctx.rect(0, p.clip.y, ROW_HEADER_W, p.clip.h);
+    ctx.clip();
+    drawHeaders(pd, p.v);
+    ctx.restore();
+  }
+  drawHeaderCell(d, 0, 0, ROW_HEADER_W, COL_HEADER_H, "", d.sel.mode === "all" ? "full" : "none");
+  drawFreezeLines(d);
+}
+
+/** Line along the edge of the frozen rows/columns, like Excel. */
+function drawFreezeLines(d: DrawInput) {
+  const { ctx, vp, theme } = d;
+  if (!vp.freezeRows && !vp.freezeCols) return;
+  const f = frozenPx(vp, d.cols, d.rows);
+  ctx.strokeStyle = theme.textSecondary;
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.rect(ROW_HEADER_W, COL_HEADER_H, vp.width - ROW_HEADER_W, vp.height - COL_HEADER_H);
-  ctx.clip();
-  drawCellLayer(d, v);
-  drawSelection(d);
-  ctx.restore();
-  drawHeaders(d, v);
+  if (vp.freezeRows) {
+    const y = Math.round(COL_HEADER_H + f.h) - 0.5;
+    ctx.moveTo(0, y);
+    ctx.lineTo(vp.width, y);
+  }
+  if (vp.freezeCols) {
+    const x = Math.round(ROW_HEADER_W + f.w) - 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, vp.height);
+  }
+  ctx.stroke();
 }
 

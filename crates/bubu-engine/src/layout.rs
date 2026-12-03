@@ -33,7 +33,7 @@ pub struct SheetLayout {
 impl Engine {
     pub fn sheet_layout(&self, sheet: u32) -> Result<SheetLayout> {
         let ws = self
-            .model
+            .model()
             .workbook
             .worksheet(sheet)
             .map_err(EngineError::Engine)?;
@@ -82,32 +82,38 @@ impl Engine {
 
     /// Sets a column width in characters.
     pub fn set_column_width(&mut self, sheet: u32, col: u32, width: f64) -> Result<()> {
-        let ws = self
-            .model
-            .workbook
-            .worksheet_mut(sheet)
-            .map_err(EngineError::Engine)?;
-        ws.set_column_width(col as i32, width * ironcalc::base::COLUMN_WIDTH_FACTOR)
+        let col = col as i32;
+        self.user
+            .set_columns_width(sheet, col, col, width * ironcalc::base::COLUMN_WIDTH_FACTOR)
             .map_err(EngineError::Engine)
     }
 
     /// Sets a row height in points. `custom` false means the height was fitted
-    /// automatically to the content (Excel then keeps adjusting it).
+    /// automatically to the content (Excel then keeps adjusting it). Fitted heights
+    /// follow the content, so they are not undo steps of their own.
     pub fn set_row_height(&mut self, sheet: u32, row: u32, height: f64, custom: bool) -> Result<()> {
+        let row = row as i32;
+        let height = height * ironcalc::base::ROW_HEIGHT_FACTOR;
+        if custom {
+            self.user
+                .set_rows_height(sheet, row, row, height)
+                .map_err(EngineError::Engine)?;
+        }
         let ws = self
-            .model
+            .model_mut()
             .workbook
             .worksheet_mut(sheet)
             .map_err(EngineError::Engine)?;
-        ws.set_row_height(row as i32, height * ironcalc::base::ROW_HEIGHT_FACTOR)
-            .map_err(EngineError::Engine)?;
-        if let Some(r) = ws.rows.iter_mut().find(|r| r.r == row as i32) {
+        if !custom {
+            ws.set_row_height(row, height).map_err(EngineError::Engine)?;
+        }
+        if let Some(r) = ws.rows.iter_mut().find(|r| r.r == row) {
             r.custom_height = custom;
         }
         Ok(())
     }
 
-    fn area(range: &CellRange) -> Area {
+    pub(crate) fn area(range: &CellRange) -> Area {
         Area {
             sheet: range.sheet,
             row: range.first_row as i32,
@@ -117,9 +123,14 @@ impl Engine {
         }
     }
 
-    /// Merges the range into one cell. Like Excel, only the top-left value is kept
-    /// (the UI warns before discarding the others, see `merge_loses_data`).
-    pub fn merge_cells(&mut self, range: &CellRange) -> Result<()> {
+    /// Merges the range into one cell, centered horizontally if `center` (one undo step).
+    /// Like Excel, only the top-left value is kept (the UI warns before discarding
+    /// the others, see `merge_loses_data`).
+    pub fn merge_cells(&mut self, range: &CellRange, center: bool) -> Result<()> {
+        self.grouped(|e| e.merge_cells_inner(range, center))
+    }
+
+    fn merge_cells_inner(&mut self, range: &CellRange, center: bool) -> Result<()> {
         // Merging over existing merged cells: unmerge them first.
         self.unmerge_cells(range)?;
         for addr in self.cells_in(range)? {
@@ -132,9 +143,13 @@ impl Engine {
                 ))?;
             }
         }
-        self.model
-            .merge_cells(&Self::area(range))
-            .map_err(EngineError::Engine)?;
+        let area = Self::area(range);
+        if center {
+            self.user.merge_cells_center(&area)
+        } else {
+            self.user.merge_cells(&area)
+        }
+        .map_err(EngineError::Engine)?;
         let anchor = CellAddr::new(range.sheet, range.first_row, range.first_col);
         self.note_change(anchor, true);
         Ok(())
@@ -153,6 +168,10 @@ impl Engine {
 
     /// Removes every merged cell that overlaps the range.
     pub fn unmerge_cells(&mut self, range: &CellRange) -> Result<()> {
+        self.grouped(|e| e.unmerge_cells_inner(range))
+    }
+
+    fn unmerge_cells_inner(&mut self, range: &CellRange) -> Result<()> {
         let overlapping: Vec<CellRange> = self
             .sheet_layout(range.sheet)?
             .merged
@@ -165,7 +184,7 @@ impl Engine {
             })
             .collect();
         for m in overlapping {
-            self.model
+            self.user
                 .unmerge_cells(&Self::area(&m))
                 .map_err(EngineError::Engine)?;
         }

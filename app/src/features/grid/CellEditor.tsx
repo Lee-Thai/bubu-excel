@@ -7,7 +7,7 @@ import { selectAll, selectionRange, type Selection } from "../../shared/state/se
 import { useWorkbook } from "../../shared/state/workbook";
 import type { GridController } from "./controller";
 import { refitRows } from "./autofit";
-import { navigate } from "./keys";
+import { navigate, TabReturn } from "./keys";
 import { snapMove } from "./merged";
 import { isMac } from "../../shared/platform";
 
@@ -15,6 +15,9 @@ import { isMac } from "../../shared/platform";
 interface Props {
   ctl: GridController;
 }
+
+/** Where a run of Tabs started (one editor per app). */
+const tabReturn = new TabReturn();
 
 export function CellEditor({ ctl }: Props) {
   const editing = useWorkbook((s) => s.editing);
@@ -40,7 +43,7 @@ export function CellEditor({ ctl }: Props) {
         st.cancelEdit();
       } else if (e.key === "Enter" || e.key === "Tab" || (arrow && st.editing.source === "type")) {
         e.preventDefault();
-        const raw = navigate(st.selection, { ...k, mod: false }, ctl.pageRows());
+        const raw = tabReturn.apply(st.selection, k, navigate(st.selection, { ...k, mod: false }, ctl.pageRows()));
         const next = raw && snapMove(ctl.merged, st.selection, raw);
         const row = st.editing.row;
         void st.commitEdit(next).then(() => {
@@ -73,7 +76,7 @@ export function CellEditor({ ctl }: Props) {
         .catch((err) => st.reportError(err));
       return;
     }
-    const next = navigate(st.selection, k, ctl.pageRows());
+    const next = tabReturn.apply(st.selection, k, navigate(st.selection, k, ctl.pageRows()));
     if (next) {
       e.preventDefault();
       moveTo(next);

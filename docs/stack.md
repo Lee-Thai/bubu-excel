@@ -7,12 +7,13 @@ Trạng thái: đề xuất. Chốt hoặc đổi sau Sprint 0 (engine) và Spri
 | --- | --- | --- | --- |
 | tauri 2 | Khung app, menu, hộp thoại file, đóng gói .dmg/.exe | Một codebase cho Mac và Windows, bản cài nhỏ | app/src-tauri |
 | tauri-plugin-dialog | Hộp thoại mở file (gọi từ Rust) | Plugin chính thức, xem decisions/0007 | app/src-tauri |
+| tauri-plugin-clipboard-manager | Copy/dán qua clipboard hệ thống (gọi từ Rust) | Plugin chính thức, xem decisions/0010 | app/src-tauri |
 | ironcalc | Engine công thức, đọc ghi xlsx | Rust thuần, MIT/Apache, khoảng 497 hàm. Đã chốt (decisions/0002); ironcalc_base chép trong vendor/ có sửa (decisions/0006) | bubu-engine |
 | calamine | Đọc xlsx (dự phòng) | Đọc nhanh, ổn định | bubu-xlsx |
 | rust_xlsxwriter | Ghi xlsx (dự phòng); tạo file mẫu giả cho test | Ghi đầy đủ định dạng | bubu-xlsx; dev-dependency bubu-engine, bubu-xlsx |
 | zip, quick-xml | Chép lại phần xlsx IronCalc bỏ mất khi lưu (autoFilter, in ấn, màu tab...) | Nhẹ, Rust thuần, xem decisions/0008 | bubu-xlsx |
 | serde, serde_json | Truyền dữ liệu Rust <-> giao diện | Chuẩn của Tauri | app/src-tauri; serde ở bubu-model (kiểu định dạng ô) |
-| unicode-normalization | Bỏ dấu tiếng Việt khi so khớp, tìm kiếm | Chuẩn hoá NFC/NFD đúng | bubu-vi |
+| unicode-normalization | Bỏ dấu tiếng Việt khi tìm kiếm (chưa dùng; sắp xếp ở Sprint 4 dùng bảng chữ riêng, decisions/0011) | Chuẩn hoá NFC/NFD đúng | bubu-vi |
 | chrono | Ngày giờ (TODAY, DATE, EOMONTH, DATEDIF) | Phổ biến, đầy đủ | bubu-functions |
 | csv | Xuất CSV (UTF-8 có BOM) | Nhẹ | app/src-tauri |
 | thiserror | Định nghĩa lỗi | Gọn, rõ | mọi crate |

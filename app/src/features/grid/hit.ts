@@ -2,6 +2,7 @@
 import type { AxisSizes } from "./geometry";
 import type { Viewport } from "./draw";
 import { COL_HEADER_H, ROW_HEADER_W } from "./theme";
+import { vpAtPoint } from "./panes";
 
 export type Hit =
   | { area: "corner" }
@@ -11,7 +12,9 @@ export type Hit =
 
 const EDGE = 4;
 
-export function hitTest(x: number, y: number, vp: Viewport, cols: AxisSizes, rows: AxisSizes): Hit {
+export function hitTest(x: number, y: number, full: Viewport, cols: AxisSizes, rows: AxisSizes): Hit {
+  // With frozen panes, the point's pane decides how far it is scrolled.
+  const vp = vpAtPoint(full, x, y, cols, rows);
   const col = cols.indexAt(x - ROW_HEADER_W + vp.scrollX);
   const row = rows.indexAt(y - COL_HEADER_H + vp.scrollY);
   if (x < ROW_HEADER_W && y < COL_HEADER_H) return { area: "corner" };

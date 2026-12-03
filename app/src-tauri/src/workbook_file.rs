@@ -1,6 +1,7 @@
 //! Opening xlsx files: file dialog, loading the workbook (showing the values Excel saved
 //! so it appears at once), then a full recalculation on a background thread, swapped in when done.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bubu_engine::{Engine, Mismatch};
@@ -93,7 +94,7 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
     let (loaded, defaults) = {
         let path = path.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            let engine = Engine::open_xlsx(&path).map_err(|e| e.to_string())?;
+            let engine = bubu_xlsx::open_workbook(&path)?;
             let defaults = sheet_defaults(&engine, &path);
             Ok::<_, String>((engine, defaults))
         })
@@ -109,16 +110,16 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
     }))
 }
 
-/// Default column width/row height of each sheet, read from the file (IronCalc does not keep them).
-fn sheet_defaults(engine: &Engine, path: &Path) -> Vec<SheetDefaults> {
+/// Default column width/row height of each sheet (by sheet id), read from the file (IronCalc does not keep them).
+fn sheet_defaults(engine: &Engine, path: &Path) -> HashMap<u32, SheetDefaults> {
     let found = std::fs::read(path)
         .ok()
         .and_then(|b| bubu_xlsx::sheet_defaults(&b).ok())
         .unwrap_or_default();
     engine
-        .sheet_names()
-        .iter()
-        .map(|n| found.get(n).copied().unwrap_or_default())
+        .sheets()
+        .into_iter()
+        .map(|s| (s.id, found.get(&s.name).copied().unwrap_or_default()))
         .collect()
 }
 
@@ -145,7 +146,7 @@ fn recalc_in_background(app: AppHandle, path: PathBuf, generation: u64) {
 
 /// Recalculates the new copy, compares it with the values Excel saved, then swaps it in if nobody edited.
 fn recalc_and_swap(app: &AppHandle, path: &Path, generation: u64) -> Option<RecalcDone> {
-    let mut fresh = Engine::open_xlsx(path).ok()?;
+    let mut fresh = bubu_xlsx::open_workbook(path).ok()?;
     let saved = fresh.saved_formula_values().ok()?;
     fresh.recalculate();
     let mismatches = fresh.compare_with_saved(&saved).ok()?;

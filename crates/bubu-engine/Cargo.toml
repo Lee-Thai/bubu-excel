@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 bubu-model.workspace = true
+bubu-vi.workspace = true
 ironcalc.workspace = true
 thiserror.workspace = true
 

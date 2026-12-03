@@ -28,7 +28,7 @@ impl Engine {
     /// Existing cells in the range (with a value or formatting), by row then column.
     pub fn cells_in(&self, range: &CellRange) -> Result<Vec<CellAddr>> {
         let ws = self
-            .model
+            .model()
             .workbook
             .worksheet(range.sheet)
             .map_err(EngineError::Engine)?;
@@ -54,20 +54,24 @@ impl Engine {
 
     /// Text displayed in the cell (with the cell's number format applied).
     pub fn display_text(&self, addr: CellAddr) -> Result<String> {
-        self.model
+        self.model()
             .get_formatted_cell_value(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
 
     /// The cell's raw content as the user typed it (formulas with "="), for the formula bar.
     pub fn input_text(&self, addr: CellAddr) -> Result<String> {
-        self.model
+        self.model()
             .get_localized_cell_content(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
 
     /// Clears the contents (keeping formatting) of the cells in the range.
     pub fn clear_range(&mut self, range: &CellRange) -> Result<()> {
+        self.grouped(|e| e.clear_range_inner(range))
+    }
+
+    fn clear_range_inner(&mut self, range: &CellRange) -> Result<()> {
         for addr in self.cells_in(range)? {
             let had_formula = self.has_formula(addr);
             let area = Area {
@@ -77,7 +81,7 @@ impl Engine {
                 width: 1,
                 height: 1,
             };
-            self.model
+            self.user
                 .range_clear_contents(&area)
                 .map_err(EngineError::Engine)?;
             self.note_change(addr, had_formula);

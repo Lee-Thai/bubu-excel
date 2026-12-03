@@ -1,10 +1,15 @@
 //! Bubu Excel's Tauri app.
 
 mod ask;
+mod clip_cmds;
 mod commands;
+mod data_cmds;
+mod edit_cmds;
 mod format_cmds;
 mod save_file;
+mod sheet_cmds;
 mod state;
+mod struct_cmds;
 mod workbook_file;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -12,59 +17,70 @@ pub fn run() {
     let state = state::AppState::new().expect("không tạo được workbook mới");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(state)
         .invoke_handler(handlers())
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");
 }
 
+/// Commands of every build; debug builds add test-only ones.
+macro_rules! handlers_with {
+    ($($extra:path),*) => {
+        tauri::generate_handler![
+            commands::sheet_list,
+            commands::get_range,
+            commands::get_cell_input,
+            commands::set_cell,
+            commands::clear_ranges,
+            commands::selection_stats,
+            workbook_file::open_workbook,
+            save_file::save_workbook,
+            save_file::save_workbook_as,
+            ask::ask_confirm,
+            format_cmds::sheet_layout,
+            format_cmds::cell_style,
+            format_cmds::apply_style,
+            format_cmds::merge_loses_data,
+            format_cmds::merge_cells,
+            format_cmds::unmerge_cells,
+            format_cmds::set_col_width,
+            format_cmds::set_row_height,
+            format_cmds::format_preview,
+            edit_cmds::history_state,
+            edit_cmds::undo,
+            edit_cmds::redo,
+            clip_cmds::copy_range,
+            clip_cmds::paste_range,
+            clip_cmds::forget_copy,
+            clip_cmds::auto_fill,
+            struct_cmds::insert_cells,
+            struct_cmds::delete_cells,
+            struct_cmds::set_hidden,
+            struct_cmds::set_frozen,
+            sheet_cmds::add_sheet,
+            sheet_cmds::sheet_references,
+            sheet_cmds::delete_sheet,
+            sheet_cmds::rename_sheet,
+            sheet_cmds::move_sheet,
+            sheet_cmds::set_sheet_hidden,
+            sheet_cmds::set_sheet_color,
+            data_cmds::sort_range,
+            data_cmds::toggle_filter,
+            data_cmds::auto_filter,
+            data_cmds::filter_values,
+            data_cmds::filter_column,
+            $($extra),*
+        ]
+    };
+}
+
 #[cfg(debug_assertions)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        commands::sheet_list,
-        commands::get_range,
-        commands::get_cell_input,
-        commands::set_cell,
-        commands::clear_ranges,
-        commands::selection_stats,
-        workbook_file::open_workbook,
-        save_file::save_workbook,
-        save_file::save_workbook_as,
-        ask::ask_confirm,
-        format_cmds::sheet_layout,
-        format_cmds::cell_style,
-        format_cmds::apply_style,
-        format_cmds::merge_loses_data,
-        format_cmds::merge_cells,
-        format_cmds::unmerge_cells,
-        format_cmds::set_col_width,
-        format_cmds::set_row_height,
-        format_cmds::format_preview,
-        commands::debug_fill_rows,
-    ]
+    handlers_with![commands::debug_fill_rows]
 }
 
 #[cfg(not(debug_assertions))]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        commands::sheet_list,
-        commands::get_range,
-        commands::get_cell_input,
-        commands::set_cell,
-        commands::clear_ranges,
-        commands::selection_stats,
-        workbook_file::open_workbook,
-        save_file::save_workbook,
-        save_file::save_workbook_as,
-        ask::ask_confirm,
-        format_cmds::sheet_layout,
-        format_cmds::cell_style,
-        format_cmds::apply_style,
-        format_cmds::merge_loses_data,
-        format_cmds::merge_cells,
-        format_cmds::unmerge_cells,
-        format_cmds::set_col_width,
-        format_cmds::set_row_height,
-        format_cmds::format_preview,
-    ]
+    handlers_with![]
 }

@@ -126,7 +126,7 @@ fn merge_and_sizes() {
     let mut e = Engine::new_empty().unwrap();
     e.set_input(a(1, 1), "Tiêu đề").unwrap();
     e.set_input(a(1, 2), "mất").unwrap();
-    e.merge_cells(&CellRange::new(0, 1, 1, 2, 3)).unwrap();
+    e.merge_cells(&CellRange::new(0, 1, 1, 2, 3), false).unwrap();
     let l = e.sheet_layout(0).unwrap();
     assert_eq!(l.merged, vec![CellRange::new(0, 1, 1, 2, 3)]);
     e.unmerge_cells(&CellRange::new(0, 2, 2, 2, 2)).unwrap();
@@ -139,4 +139,27 @@ fn merge_and_sizes() {
     assert!((col.size - 20.0).abs() < 1e-9);
     let row = l.rows.iter().find(|r| r.first == 3).unwrap();
     assert!((row.size - 30.0).abs() < 1e-9 && !row.custom);
+}
+
+#[test]
+fn bold_whole_row_applies_to_cells_typed_later() {
+    let mut e = Engine::new_empty().unwrap();
+    e.set_input(a(3, 1), "Tổng").unwrap();
+    let row = CellRange::new(0, 3, 1, 3, crate::style::LAST_COL);
+    let bold = StylePatch {
+        bold: Some(true),
+        ..Default::default()
+    };
+    e.apply_style(&[row], &bold).unwrap();
+    assert!(e.cell_style(a(3, 1)).unwrap().bold);
+    // A cell filled afterwards in that row is bold too; other rows are not.
+    e.set_input(a(3, 7), "100").unwrap();
+    assert!(e.cell_style(a(3, 7)).unwrap().bold);
+    assert!(e.cell_style(a(3, 200)).unwrap().bold);
+    assert!(!e.cell_style(a(4, 7)).unwrap().bold);
+    // Undo: the typed cell, then the row formatting (one step).
+    e.undo().unwrap();
+    e.undo().unwrap();
+    assert!(!e.cell_style(a(3, 200)).unwrap().bold);
+    assert!(!e.cell_style(a(3, 1)).unwrap().bold);
 }

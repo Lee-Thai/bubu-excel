@@ -4,12 +4,13 @@ import { MAX_COLS, MAX_ROWS } from "../../shared/address";
 import { backend } from "../../shared/api/backend";
 import { useWorkbook } from "../../shared/state/workbook";
 import type { Pos } from "../../shared/state/selection";
-import type { LayoutView } from "../../shared/api/types";
+import type { FilterView, LayoutView, RangeArg } from "../../shared/api/types";
 import { CellCache } from "./cellCache";
 import { drawGrid, rangeRect, visibleRange, type Viewport } from "./draw";
 import { AxisSizes } from "./geometry";
 import { MergedCells } from "./merged";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
+import { frozenPx, vpForCell } from "./panes";
 
 /** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
 const MAX_SCROLL_PX = 10_000_000;
@@ -17,12 +18,16 @@ const FETCH_MARGIN_ROWS = 80;
 const FETCH_MARGIN_COLS = 12;
 
 export class GridController {
-  vp: Viewport = { width: 0, height: 0, scrollX: 0, scrollY: 0 };
+  vp: Viewport = { width: 0, height: 0, scrollX: 0, scrollY: 0, freezeRows: 0, freezeCols: 0 };
   /** Excel's defaults: 8.43 characters (64px) and 15pt (20px). */
   cols = new AxisSizes(MAX_COLS, 64);
   rows = new AxisSizes(MAX_ROWS, 20);
   /** Rows whose height the user set (they do not grow to fit wrapped text). */
   customRows = new Set<number>();
+  /** Range shown while the fill handle is dragged. */
+  fillPreview: RangeArg | null = null;
+  /** AutoFilter of the sheet (▾ buttons), loaded with the layout. */
+  filter: FilterView | null = null;
   merged = new MergedCells();
   cache = new CellCache();
   canvas: HTMLCanvasElement | null = null;
@@ -102,16 +107,22 @@ export class GridController {
   /** Scrolls so the cell is fully visible. */
   ensureVisible(p: Pos) {
     let { scrollX: x, scrollY: y } = this.vp;
-    const viewW = this.vp.width - ROW_HEADER_W;
-    const viewH = this.vp.height - COL_HEADER_H;
-    const top = this.rows.start(p.row);
-    const bottom = this.rows.end(p.row);
-    if (top < y) y = top;
-    else if (bottom > y + viewH) y = bottom - viewH;
-    const left = this.cols.start(p.col);
-    const right = this.cols.end(p.col);
-    if (left < x) x = left;
-    else if (right > x + viewW) x = Math.min(left, right - viewW);
+    // Frozen rows/columns are always visible; the others scroll in the space after them.
+    const f = frozenPx(this.vp, this.cols, this.rows);
+    const viewW = this.vp.width - ROW_HEADER_W - f.w;
+    const viewH = this.vp.height - COL_HEADER_H - f.h;
+    const top = this.rows.start(p.row) - f.h;
+    const bottom = this.rows.end(p.row) - f.h;
+    if (p.row > this.vp.freezeRows) {
+      if (top < y) y = top;
+      else if (bottom > y + viewH) y = bottom - viewH;
+    }
+    const left = this.cols.start(p.col) - f.w;
+    const right = this.cols.end(p.col) - f.w;
+    if (p.col > this.vp.freezeCols) {
+      if (left < x) x = left;
+      else if (right > x + viewW) x = Math.min(left, right - viewW);
+    }
     if (x !== this.vp.scrollX || y !== this.vp.scrollY) this.setScroll(x, y);
   }
 
@@ -139,6 +150,9 @@ export class GridController {
       merged: this.merged,
       sel: st.selection,
       editing: st.editing,
+      copied: st.copied && st.copied.sheet === st.sheet ? st.copied.range : null,
+      fillPreview: this.fillPreview,
+      filter: this.filter,
       theme: this.theme,
     });
     this.positionEditor(ctx);
@@ -157,6 +171,8 @@ export class GridController {
     this.rows = new AxisSizes(MAX_ROWS, l.defaultRowHeight, sizes(l.rows));
     this.customRows = new Set(l.rows.filter((r) => r.custom).map((r) => r.first));
     this.merged = new MergedCells(l.merged);
+    this.vp.freezeRows = l.frozenRows;
+    this.vp.freezeCols = l.frozenCols;
     this.updateSpacer();
     this.setScroll(this.vp.scrollX, this.vp.scrollY);
   }
@@ -165,10 +181,10 @@ export class GridController {
     const key = `${sheet}:${version}`;
     if (key === this.layoutKey) return;
     this.layoutKey = key;
-    backend
-      .sheetLayout(sheet)
-      .then((l) => {
+    Promise.all([backend.sheetLayout(sheet), backend.autoFilter(sheet)])
+      .then(([l, f]) => {
         if (this.layoutKey !== key) return;
+        this.filter = f;
         this.applyLayout(l);
       })
       .catch((e) => useWorkbook.getState().reportError(e));
@@ -181,7 +197,7 @@ export class GridController {
     const st = useWorkbook.getState();
     const p = st.editing ?? st.selection.active;
     const area = this.merged.at(p.row, p.col) ?? { firstRow: p.row, lastRow: p.row, firstCol: p.col, lastCol: p.col };
-    const r = rangeRect(area, this.vp, this.cols, this.rows);
+    const r = rangeRect(area, vpForCell(this.vp, area.firstRow, area.firstCol), this.cols, this.rows);
     let w = r.w;
     if (st.editing) {
       const textW = ctx.measureText(st.editing.text).width + CELL_PAD * 2 + 6;

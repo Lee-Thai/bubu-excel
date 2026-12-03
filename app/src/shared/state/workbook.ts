@@ -1,7 +1,7 @@
 // UI state shared by the grid, formula bar, sheet tabs and status bar.
 import { create } from "zustand";
 import { backend } from "../api/backend";
-import type { RecalcDone, SavedView, SheetInfo } from "../api/types";
+import type { RangeArg, RecalcDone, SavedView, SheetInfo } from "../api/types";
 import { single, type Pos, type Selection } from "./selection";
 
 /** type: started by typing (arrow keys commit and move);
@@ -33,6 +33,10 @@ interface WorkbookState {
   layoutVersion: number;
   /** Changed since the last open or save. */
   dirty: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Range last copied or cut (dashed frame on the grid), until Esc or an edit. */
+  copied: { sheet: number; range: RangeArg; cut: boolean } | null;
   error: string | null;
 
   loadSheets(): Promise<void>;
@@ -51,6 +55,9 @@ interface WorkbookState {
   commitEdit(next: Selection | null): Promise<void>;
   dataChanged(): void;
   layoutChanged(): void;
+  /** Undo (⌘Z) or redo (⇧⌘Z / ⌘Y) the last edit. */
+  undo(): Promise<void>;
+  redo(): Promise<void>;
   /** Save (⌘S): over the open file, or Save As for a new workbook. */
   saveFile(): Promise<void>;
   /** Save As (⇧⌘S). */
@@ -76,6 +83,34 @@ async function save(get: Get, set: Set, run: () => Promise<SavedView | null>) {
   }
 }
 
+async function refreshHistory(set: Set) {
+  try {
+    const h = await backend.historyState();
+    set({ canUndo: h.canUndo, canRedo: h.canRedo });
+  } catch {
+    // Only enables the buttons; the next edit tries again.
+  }
+}
+
+/** Undo or redo, then reload everything: a step can change cells, sizes and sheets. */
+async function step(get: Get, set: Set, run: () => Promise<boolean>) {
+  // Like Excel, undo while typing in a cell just drops the typing.
+  if (get().editing) {
+    get().cancelEdit();
+    return;
+  }
+  try {
+    if (!(await run())) return;
+    const sheets = await backend.sheetList();
+    const sheet = sheets.some((s) => s.index === get().sheet && !s.hidden) ? get().sheet : firstVisibleSheet(sheets);
+    set({ sheets, sheet, dirty: true });
+    get().dataChanged();
+    get().layoutChanged();
+  } catch (e) {
+    get().reportError(e);
+  }
+}
+
 /** The first visible sheet (0 if every sheet is hidden). */
 export function firstVisibleSheet(sheets: SheetInfo[]): number {
   return sheets.find((s) => !s.hidden)?.index ?? 0;
@@ -93,6 +128,9 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
   dataVersion: 0,
   layoutVersion: 0,
   dirty: false,
+  canUndo: false,
+  canRedo: false,
+  copied: null,
   error: null,
 
   async loadSheets() {
@@ -125,6 +163,7 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
         busy: recalcDone ? null : "recalculating",
         check: recalcDone ? get().check : null,
         dirty: false,
+        copied: null,
       });
       get().dataChanged();
       get().layoutChanged();
@@ -166,6 +205,12 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     const { editing, sheet } = get();
     if (!editing) return;
     set({ editing: null, ...(next ? { selection: next } : {}) });
+    // Like Excel, editing a cell drops the copy frame and cancels a pending cut.
+    const copied = get().copied;
+    if (copied) {
+      set({ copied: null });
+      if (copied.cut) void backend.forgetCopy();
+    }
     try {
       await backend.setCell(sheet, editing.row, editing.col, editing.text.normalize("NFC"));
       set({ dirty: true });
@@ -176,9 +221,17 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
   },
   dataChanged() {
     set({ dataVersion: get().dataVersion + 1 });
+    void refreshHistory(set);
   },
   layoutChanged() {
     set({ layoutVersion: get().layoutVersion + 1 });
+    void refreshHistory(set);
+  },
+  async undo() {
+    await step(get, set, () => backend.undo());
+  },
+  async redo() {
+    await step(get, set, () => backend.redo());
   },
   async saveFile() {
     await save(get, set, () => backend.saveWorkbook());

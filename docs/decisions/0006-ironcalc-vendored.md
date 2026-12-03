@@ -15,6 +15,7 @@ Workbook không có mảng động thì không cần ghi những thông tin đó
   - Thêm `Model::evaluate_cells(dirty)`. Hàm này đánh dấu mọi ô công thức ngoài `dirty` là đã tính, rồi chỉ tính các ô trong `dirty`; ô nào trong `dirty` đọc ô khác trong `dirty` thì IronCalc tự đệ quy.
   - Nếu có mảng động, hoặc lượt tính phải làm lại, hàm quay về `evaluate()` và trả false.
 - `vendor/patches/0002-custom-num-fmt-ids-from-164.patch` (chỉ sửa `src/number_format.rs`, Sprint 3): định dạng số mới nhận mã từ 164 trở lên. Bản gốc cấp từ 50, mà Excel để dành mã dưới 164 cho định dạng có sẵn (50–81 là định dạng theo vùng Đông Á), nên Excel có thể hiển thị sai.
+- `vendor/patches/0003-user-model-history-clipboard-tags.patch` (Sprint 4): nhóm bước undo, giới hạn lịch sử, copy/paste theo vùng, xoá hàng/sheet trả lại công thức khi undo, nhãn trong bước undo, style cả hàng/cột. Chi tiết ở decisions/0009. Sinh bằng `git diff --relative=vendor/ironcalc_base` nên đường dẫn dạng `a/src/...`.
 - `crates/bubu-engine/src/deps.rs`: đồ thị phụ thuộc dựng từ `parsed_formulas`. Ô có OFFSET, INDIRECT, TODAY, NOW, RAND, CELL, INFO, tên định nghĩa, bảng, vùng ghép `A1:INDEX(...)` thì luôn tính lại. Khi công thức thêm, đổi hay mất thì đồ thị dựng lại khi cần (khoảng 3 ms cho file công nợ).
 
 ## Kết quả (bản release, M1)

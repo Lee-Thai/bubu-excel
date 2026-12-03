@@ -96,10 +96,8 @@ export async function mergeSelection(mode: MergeMode) {
   try {
     if ((await backend.mergeLosesData(sheet, range)) && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel)))
       return;
-    // Merged cells already inside the selection are replaced by the new merge.
-    await backend.unmergeCells(sheet, range);
-    await backend.mergeCells(sheet, range);
-    if (mode === "center") await backend.applyStyle(sheet, [range], { hAlign: "center" });
+    // Merged cells inside the selection are replaced by the new merge (one undo step).
+    await backend.mergeCells(sheet, range, mode === "center");
     useWorkbook.setState({ dirty: true });
     st.dataChanged();
     st.layoutChanged();
