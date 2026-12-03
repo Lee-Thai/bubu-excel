@@ -23,7 +23,7 @@
   padding: 0;
 }
 .tb-btn:hover {
-  background: var(--selection);
+  background: var(--hover);
 }
 .tb-text {
   font: 500 14px var(--font-ui);
@@ -114,7 +114,8 @@ select.tb-select {
   cursor: pointer;
 }
 .tb-menu-item:hover {
-  background: var(--selection);
+  background: var(--menu-hover);
+  color: var(--menu-hover-text);
 }
 
 /* Split merge button: labelled main part plus a narrow arrow for the options. */

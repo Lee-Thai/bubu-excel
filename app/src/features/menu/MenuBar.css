@@ -16,13 +16,13 @@
   cursor: default;
 }
 .menu-item:hover {
-  background: var(--selection);
+  background: var(--hover);
 }
 .menu-root {
   position: relative;
 }
 .menu-item.open {
-  background: var(--selection);
+  background: var(--header-selected);
 }
 .menu-dropdown {
   position: absolute;
@@ -51,8 +51,12 @@
   cursor: default;
 }
 .menu-entry:hover {
-  background: var(--selection);
+  background: var(--menu-hover);
+  color: var(--menu-hover-text);
 }
 .menu-shortcut {
   color: var(--text-muted);
+}
+.menu-entry:hover .menu-shortcut {
+  color: inherit;
 }
