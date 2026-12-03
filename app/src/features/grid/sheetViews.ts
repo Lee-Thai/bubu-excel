@@ -31,6 +31,11 @@ export interface SheetView extends SheetLayoutParts {
   scrollY: number;
 }
 
+/** Whether a kept view still matches the data and can be shown without loading. */
+export function isFresh(view: SheetView | undefined, sheet: number, layoutVersion: number, dataVersion: number): boolean {
+  return view !== undefined && view.layoutKey === `${sheet}:${layoutVersion}` && view.cache.sheet === sheet && view.cache.version === dataVersion;
+}
+
 /** Identifies the sheet on screen, also after it is renamed or moved. */
 export function sheetKey(st: { book: number; sheet: number; sheets: { id: number }[] }): string | null {
   const info = st.sheets[st.sheet];

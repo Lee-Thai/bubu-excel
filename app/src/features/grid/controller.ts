@@ -11,7 +11,8 @@ import { AxisSizes } from "./geometry";
 import { MergedCells } from "./merged";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
 import { frozenPx, vpForCell } from "./panes";
-import { fetchRegion, layoutParts, loadSheetView, sheetKey, type SheetView } from "./sheetViews";
+import { fetchRegion, isFresh, layoutParts, loadSheetView, sheetKey, type SheetView } from "./sheetViews";
+import { Prefetcher } from "./prefetch";
 
 /** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
 const MAX_SCROLL_PX = 10_000_000;
@@ -44,6 +45,18 @@ export class GridController {
   private views = new Map<string, SheetView>();
   private loading = "";
   private pendingReveal = false;
+  readonly prefetcher: Prefetcher;
+
+  constructor() {
+    const grid = this;
+    this.prefetcher = new Prefetcher({
+      views: this.views,
+      get vp() {
+        return grid.vp;
+      },
+      isShowing: (key) => grid.shown === key,
+    });
+  }
 
   get scaleX() {
     return Math.max(1, (ROW_HEADER_W + this.cols.total()) / MAX_SCROLL_PX);
@@ -153,8 +166,8 @@ export class GridController {
     }
     const layoutKey = `${st.sheet}:${st.layoutVersion}`;
     const seen = this.views.get(key);
-    if (seen && seen.layoutKey === layoutKey && seen.cache.version === st.dataVersion && seen.cache.sheet === st.sheet) {
-      this.show(key, seen);
+    if (isFresh(seen, st.sheet, st.layoutVersion, st.dataVersion)) {
+      this.show(key, seen!);
       return true;
     }
     const tag = `${key}:${layoutKey}:${st.dataVersion}`;
@@ -188,6 +201,7 @@ export class GridController {
     }
     this.shown = key;
     this.loading = "";
+    this.prefetcher.schedule();
     this.fetchKey = "";
     this.layoutKey = this.appliedLayoutKey = view.layoutKey;
     this.fillPreview = null;

@@ -36,7 +36,9 @@ export function Grid() {
     const unsub = useWorkbook.subscribe((st, prev) => {
       if (st.revealVersion !== prev.revealVersion) ctl.reveal();
       ctl.requestDraw();
+      ctl.prefetcher.schedule();
     });
+    ctl.prefetcher.schedule();
     // Redraw once the Inter font has loaded so text does not switch fonts midway.
     void document.fonts?.ready.then(() => ctl.requestDraw());
     focusEditor();
@@ -58,6 +60,7 @@ export function Grid() {
       registerGridController(null);
       detach();
       unsub();
+      ctl.prefetcher.stop();
     };
   }, [ctl]);
 
