@@ -74,21 +74,53 @@ export async function applyBorders(preset: BorderPreset, line: BorderLine = { st
   }
 }
 
-/** Merge button: unmerges if the selection holds merged cells, otherwise merges (asking first if values would be lost). */
-export async function toggleMerge(center = true) {
+export type MergeMode = "center" | "across" | "cells";
+
+/** Merge button: unmerges if the selection holds merged cells, otherwise merges and centers. */
+export async function toggleMerge() {
+  const { range } = current();
+  const ctl = gridController();
+  if (ctl && ctl.merged.overlapping(range).length > 0) await unmergeSelection();
+  else await mergeSelection("center");
+}
+
+/**
+ * Merges the selection like Excel: "center" (Merge & Center), "across" (each row of the
+ * selection on its own) or "cells" (no alignment change). Asks first if values would be lost.
+ */
+export async function mergeSelection(mode: MergeMode) {
   const st = useWorkbook.getState();
   if (st.editing) await st.commitEdit(null);
   const { sheet, range } = current();
-  const ctl = gridController();
+  const parts =
+    mode === "across"
+      ? Array.from({ length: range.lastRow - range.firstRow + 1 }, (_, i) => ({ ...range, firstRow: range.firstRow + i, lastRow: range.firstRow + i }))
+      : [range];
+  const merges = parts.filter((r) => r.firstCol !== r.lastCol || r.firstRow !== r.lastRow);
+  if (!merges.length) return;
   try {
-    if (ctl && ctl.merged.overlapping(range).length > 0) {
-      await backend.unmergeCells(sheet, range);
-    } else {
-      if (range.firstRow === range.lastRow && range.firstCol === range.lastCol) return;
-      if ((await backend.mergeLosesData(sheet, range)) && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel))) return;
-      await backend.mergeCells(sheet, range);
-      if (center) await backend.applyStyle(sheet, [range], { hAlign: "center" });
-    }
+    let loses = false;
+    for (const r of merges) if (!loses && (await backend.mergeLosesData(sheet, r))) loses = true;
+    if (loses && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel))) return;
+    // Merged cells already inside the selection are replaced by the new merge.
+    await backend.unmergeCells(sheet, range);
+    for (const r of merges) await backend.mergeCells(sheet, r);
+    if (mode === "center") await backend.applyStyle(sheet, [range], { hAlign: "center" });
+    useWorkbook.setState({ dirty: true });
+    st.dataChanged();
+    st.layoutChanged();
+  } catch (e) {
+    st.reportError(e);
+  }
+}
+
+/** Splits every merged cell that touches the selection. */
+export async function unmergeSelection() {
+  const st = useWorkbook.getState();
+  if (st.editing) await st.commitEdit(null);
+  const { sheet, range } = current();
+  try {
+    await backend.unmergeCells(sheet, range);
     useWorkbook.setState({ dirty: true });
     st.dataChanged();
     st.layoutChanged();

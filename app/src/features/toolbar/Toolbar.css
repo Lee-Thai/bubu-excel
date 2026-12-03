@@ -103,6 +103,7 @@ select.tb-select {
   min-width: 160px;
 }
 .tb-menu-item {
+  white-space: nowrap;
   border: 0;
   background: transparent;
   text-align: left;
@@ -114,4 +115,22 @@ select.tb-select {
 }
 .tb-menu-item:hover {
   background: var(--selection);
+}
+
+/* Split merge button: labelled main part plus a narrow arrow for the options. */
+.tb-split {
+  display: flex;
+  align-items: center;
+}
+.tb-btn.tb-wide {
+  width: auto;
+  padding: 0 6px;
+  gap: 4px;
+}
+.tb-label {
+  font: 400 var(--font-size-small) var(--font-ui);
+  white-space: nowrap;
+}
+.tb-btn.tb-arrow {
+  width: 18px;
 }

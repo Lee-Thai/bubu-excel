@@ -1,8 +1,9 @@
-// Vietnamese menu. File: Open, Save, Save As; Format: Format Cells. Other menus get items in later sprints.
+// Vietnamese menu. File: Open, Save, Save As; Format: Format Cells, merge commands. Other menus get items in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import { isMac } from "../../shared/platform";
+import { mergeSelection, unmergeSelection } from "../format/actions";
 import { useFormatDialog } from "../format/dialogState";
 import "./MenuBar.css";
 import { pressClick } from "../../shared/ui/pressClick";
@@ -25,7 +26,14 @@ function entries(menu: string): Entry[] | null {
     ];
   }
   if (menu === vi.menu[4]) {
-    return [{ label: vi.formatMenu.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() }];
+    const f = vi.formatMenu;
+    return [
+      { label: f.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() },
+      { label: f.mergeCenter, run: () => void mergeSelection("center") },
+      { label: f.mergeAcross, run: () => void mergeSelection("across") },
+      { label: f.mergeCells, run: () => void mergeSelection("cells") },
+      { label: f.unmerge, run: () => void unmergeSelection() },
+    ];
   }
   return null;
 }

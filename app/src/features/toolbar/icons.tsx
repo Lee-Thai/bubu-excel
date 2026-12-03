@@ -27,6 +27,7 @@ export const icons = {
   borders: svg(<><rect x="4" y="4" width="16" height="16" /><path d="M12 4v16M4 12h16" /></>),
   fillColor: svg(<><path d="m4 20 5-14 5 14" /><path d="M6 15h6" /><path d="M16 8h5M16 12h5" /></>),
   wrap: svg(<><path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4" /><path d="m15 16-2 2 2 2" /><path d="M4 18h5" /></>),
+  chevronDown: svg(<path d="m7 10 5 5 5-5" />),
   merge: svg(<><rect x="3" y="7" width="18" height="10" rx="1" /><path d="m9 12 3-3 3 3" /></>),
   filter: svg(<path d="M4 5h16l-6 8v6l-4-2v-4z" />),
   sort: svg(<path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" />),

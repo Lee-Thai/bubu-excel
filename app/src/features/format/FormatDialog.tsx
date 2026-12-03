@@ -5,7 +5,7 @@ import { vi } from "../../shared/i18n/vi";
 import { focusGrid } from "../../shared/state/focus";
 import { useWorkbook } from "../../shared/state/workbook";
 import { gridController } from "../grid/registry";
-import { activeStyle, applyBorders, applyStyle, toggleMerge } from "./actions";
+import { activeStyle, applyBorders, applyStyle, mergeSelection, unmergeSelection } from "./actions";
 import { useFormatDialog } from "./dialogState";
 import { NumberTab } from "./NumberTab";
 import { buildFormat, readFormat, type NumberOptions } from "./numberFormats";
@@ -82,7 +82,7 @@ export function FormatDialog() {
     close();
     if (Object.keys(patch).length) await applyStyle(patch);
     if (border.preset) await applyBorders(border.preset, { style: border.style, color: border.color });
-    if (draft.merge !== orig.merge) await toggleMerge(false);
+    if (draft.merge !== orig.merge) await (draft.merge ? mergeSelection("cells") : unmergeSelection());
   }
 
   const update = (p: Partial<Draft>) => setDraft({ ...draft, ...p });

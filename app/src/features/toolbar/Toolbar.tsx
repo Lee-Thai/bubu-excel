@@ -1,7 +1,7 @@
 // Toolbar from the artboard: font, B/I/U, alignment, number formats, borders, colours, merge.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "../../shared/i18n/vi";
-import { applyBorders, applyStyle, toggle, toggleMerge, type BorderPreset } from "../format/actions";
+import { applyBorders, applyStyle, mergeSelection, toggle, toggleMerge, unmergeSelection, type BorderPreset } from "../format/actions";
 import { ColorGrid } from "../format/ColorGrid";
 import { adjustDecimals } from "../format/numberFormats";
 import { FONT_NAMES, FONT_SIZES } from "../format/palette";
@@ -37,7 +37,19 @@ function Btn({ label, children, className, on, onClick }: BtnProps) {
 }
 
 /** A button with a dropdown panel (borders, colours). */
-function Drop({ label, icon, swatch, children }: { label: string; icon: ReactNode; swatch?: string | null; children(close: () => void): ReactNode }) {
+function Drop({
+  label,
+  icon,
+  swatch,
+  align,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  swatch?: string | null;
+  align?: "right";
+  children(close: () => void): ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -58,7 +70,7 @@ function Drop({ label, icon, swatch, children }: { label: string; icon: ReactNod
   }, [open]);
   return (
     <div className="tb-drop" ref={ref}>
-      <Btn label={label} on={open} onClick={() => setOpen(!open)}>
+      <Btn label={label} on={open} className={align ? "tb-arrow" : undefined} onClick={() => setOpen(!open)}>
         <span className="tb-drop-icon">
           {icon}
           {swatch !== undefined && <span className="tb-swatch" style={{ background: swatch ?? "transparent" }} />}
@@ -81,6 +93,13 @@ const BORDER_PRESETS: [BorderPreset, string][] = [
   ["bottom", t.borderBottom],
   ["thickBottom", t.borderThickBottom],
   ["none", t.borderNone],
+];
+
+const MERGE_ITEMS: [string, () => Promise<void>][] = [
+  [t.mergeCenter, () => mergeSelection("center")],
+  [t.mergeAcross, () => mergeSelection("across")],
+  [t.mergeCells, () => mergeSelection("cells")],
+  [t.unmerge, unmergeSelection],
 ];
 
 export function Toolbar() {
@@ -186,7 +205,32 @@ export function Toolbar() {
           />
         )}
       </Drop>
-      <Btn label={t.merge} onClick={() => void toggleMerge()}>{icons.merge}</Btn>
+      <div className="tb-split">
+        <Btn label={t.merge} className="tb-wide" onClick={() => void toggleMerge()}>
+          {icons.merge}
+          <span className="tb-label">{t.mergeShort}</span>
+        </Btn>
+        <Drop label={t.mergeOptions} icon={icons.chevronDown} align="right">
+          {(close) => (
+            <div className="tb-menu">
+              {MERGE_ITEMS.map(([label, run]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="tb-menu-item"
+                  tabIndex={-1}
+                  onClick={() => {
+                    close();
+                    void run();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </Drop>
+      </div>
       <Sep />
       <Btn label={t.filter}>{icons.filter}</Btn>
       <Btn label={t.sort}>{icons.sort}</Btn>
