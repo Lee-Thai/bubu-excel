@@ -5,6 +5,7 @@ import { useWorkbook } from "../../shared/state/workbook";
 import { CellEditor } from "./CellEditor";
 import { GridController } from "./controller";
 import { attachMouse } from "./mouse";
+import { registerGridController } from "./registry";
 import "./Grid.css";
 
 export function Grid() {
@@ -15,6 +16,7 @@ export function Grid() {
     const wrap = wrapRef.current!;
     const focusEditor = () => ctl.editor?.focus({ preventScroll: true });
     registerGridFocus(focusEditor);
+    registerGridController(ctl);
     ctl.updateSpacer();
     const ro = new ResizeObserver(() => ctl.resize(wrap.clientWidth, wrap.clientHeight));
     ro.observe(wrap);
@@ -40,6 +42,7 @@ export function Grid() {
     }
     return () => {
       ro.disconnect();
+      registerGridController(null);
       detach();
       unsub();
     };

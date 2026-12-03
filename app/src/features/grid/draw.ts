@@ -1,7 +1,10 @@
 // Draws the grid on the canvas: only the visible part.
 import { columnLetters } from "../../shared/address";
 import { selectionRange, type Pos, type Selection } from "../../shared/state/selection";
+import type { RangeArg } from "../../shared/api/types";
 import type { CellCache } from "./cellCache";
+import { drawCellLayer } from "./cells";
+import type { MergedCells } from "./merged";
 import type { AxisSizes } from "./geometry";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, type GridTheme } from "./theme";
 
@@ -18,6 +21,7 @@ export interface DrawInput {
   cols: AxisSizes;
   rows: AxisSizes;
   cache: CellCache;
+  merged: MergedCells;
   sel: Selection;
   editing: Pos | null;
   theme: GridTheme;
@@ -53,83 +57,49 @@ function font(theme: GridTheme, weight: number) {
   return `${weight} ${theme.fontSize} ${theme.fontFamily}`;
 }
 
-function drawCells(d: DrawInput, v: VisibleRange) {
-  const { ctx, vp, cols, rows, cache, sel, theme } = d;
+/** Screen rectangle of a range. */
+export function rangeRect(r: RangeArg, vp: Viewport, cols: AxisSizes, rows: AxisSizes) {
+  const a = cellRect(r.firstRow, r.firstCol, vp, cols, rows);
+  const b = cellRect(r.lastRow, r.lastCol, vp, cols, rows);
+  return { x: a.x, y: a.y, w: b.x + b.w - a.x, h: b.y + b.h - a.y };
+}
+
+/** Selection tint over the cells (multiplied, so fills and text show through); the active cell stays clear. */
+function drawSelection(d: DrawInput) {
+  const { ctx, vp, cols, rows, sel, theme, merged } = d;
   const range = selectionRange(sel);
   const multi = range.firstRow !== range.lastRow || range.firstCol !== range.lastCol;
-
-  // Selection background (except the active cell, which stays white).
-  if (multi) {
-    ctx.fillStyle = theme.selection;
-    const r0 = Math.max(range.firstRow, v.firstRow);
-    const r1 = Math.min(range.lastRow, v.lastRow);
-    const c0 = Math.max(range.firstCol, v.firstCol);
-    const c1 = Math.min(range.lastCol, v.lastCol);
-    if (r0 <= r1 && c0 <= c1) {
-      const a = cellRect(r0, c0, vp, cols, rows);
-      const b = cellRect(r1, c1, vp, cols, rows);
-      ctx.fillRect(a.x, a.y, b.x + b.w - a.x, b.y + b.h - a.y);
-      // Cell range selection: the active cell stays white. Whole row/column: fill the whole band (artboard RowSelect).
-      if (sel.mode === "cells") {
-        const act = cellRect(sel.active.row, sel.active.col, vp, cols, rows);
-        ctx.fillStyle = theme.surface;
-        ctx.fillRect(act.x, act.y, act.w, act.h);
-      }
-    }
-  }
-
-  // Grid lines.
-  ctx.strokeStyle = theme.gridLine;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let r = v.firstRow; r <= v.lastRow; r++) {
-    const y = Math.round(COL_HEADER_H + rows.end(r) - vp.scrollY) - 0.5;
-    ctx.moveTo(ROW_HEADER_W, y);
-    ctx.lineTo(vp.width, y);
-  }
-  for (let c = v.firstCol; c <= v.lastCol; c++) {
-    const x = Math.round(ROW_HEADER_W + cols.end(c) - vp.scrollX) - 0.5;
-    ctx.moveTo(x, COL_HEADER_H);
-    ctx.lineTo(x, vp.height);
-  }
-  ctx.stroke();
-
-  // Cell text.
-  ctx.font = font(theme, 400);
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = theme.text;
-  for (let r = v.firstRow; r <= v.lastRow; r++) {
-    for (let c = v.firstCol; c <= v.lastCol; c++) {
-      const cell = cache.get(r, c);
-      if (!cell || (d.editing && d.editing.row === r && d.editing.col === c)) continue;
-      const rect = cellRect(r, c, vp, cols, rows);
-      let clipW = rect.w;
-      if (cell.kind === "text") {
-        // Long text overflows into empty cells to the right, like Excel.
-        let next = c + 1;
-        const textW = ctx.measureText(cell.text).width + CELL_PAD * 2;
-        while (clipW < textW && next <= v.lastCol + 20 && !cache.get(r, next)) {
-          clipW += cols.size(next);
-          next++;
-        }
-      }
+  const active = merged.at(sel.active.row, sel.active.col) ?? {
+    firstRow: sel.active.row,
+    lastRow: sel.active.row,
+    firstCol: sel.active.col,
+    lastCol: sel.active.col,
+  };
+  const act = rangeRect(active, vp, cols, rows);
+  const shown = sel.mode === "cells" ? merged.expand(range) : range;
+  const sameAsActive =
+    shown.firstRow === active.firstRow &&
+    shown.lastRow === active.lastRow &&
+    shown.firstCol === active.firstCol &&
+    shown.lastCol === active.lastCol;
+  if (multi && !sameAsActive) {
+    const v = visibleRange(vp, cols, rows);
+    const clipped = {
+      firstRow: Math.max(shown.firstRow, v.firstRow),
+      lastRow: Math.min(shown.lastRow, v.lastRow),
+      firstCol: Math.max(shown.firstCol, v.firstCol),
+      lastCol: Math.min(shown.lastCol, v.lastCol),
+    };
+    if (clipped.firstRow <= clipped.lastRow && clipped.firstCol <= clipped.lastCol) {
+      const a = rangeRect(clipped, vp, cols, rows);
       ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = theme.selection;
       ctx.beginPath();
-      ctx.rect(rect.x + 1, rect.y, clipW - 2, rect.h);
-      ctx.clip();
-      const cy = rect.y + rect.h / 2;
-      if (cell.kind === "number") {
-        const fits = ctx.measureText(cell.text).width <= rect.w - CELL_PAD * 2;
-        const text = fits ? cell.text : "#".repeat(Math.max(1, Math.floor((rect.w - 4) / 8)));
-        ctx.textAlign = "right";
-        ctx.fillText(text, rect.x + rect.w - CELL_PAD, cy);
-      } else if (cell.kind === "text") {
-        ctx.textAlign = "left";
-        ctx.fillText(cell.text, rect.x + CELL_PAD, cy);
-      } else {
-        ctx.textAlign = "center";
-        ctx.fillText(cell.text, rect.x + rect.w / 2, cy);
-      }
+      ctx.rect(a.x, a.y, a.w, a.h);
+      // Whole rows/columns: fill the whole band (artboard RowSelect); cell ranges: the active cell stays clear.
+      if (sel.mode === "cells") ctx.rect(act.x + act.w, act.y, -act.w, act.h);
+      ctx.fill("evenodd");
       ctx.restore();
     }
   }
@@ -138,11 +108,9 @@ function drawCells(d: DrawInput, v: VisibleRange) {
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 2;
   if (sel.mode !== "cells") {
-    const a = cellRect(range.firstRow, range.firstCol, vp, cols, rows);
-    const b = cellRect(range.lastRow, range.lastCol, vp, cols, rows);
-    ctx.strokeRect(a.x + 1, a.y + 1, b.x + b.w - a.x - 2, b.y + b.h - a.y - 2);
+    const a = rangeRect(range, vp, cols, rows);
+    ctx.strokeRect(a.x + 1, a.y + 1, a.w - 2, a.h - 2);
   } else if (!d.editing) {
-    const act = cellRect(sel.active.row, sel.active.col, vp, cols, rows);
     ctx.strokeRect(act.x + 1, act.y + 1, act.w - 2, act.h - 2);
   }
 }
@@ -176,10 +144,12 @@ function drawHeaderCell(d: DrawInput, x: number, y: number, w: number, h: number
 function drawHeaders(d: DrawInput, v: VisibleRange) {
   const { ctx, vp, cols, rows, sel } = d;
   for (let c = v.firstCol; c <= v.lastCol; c++) {
+    if (cols.size(c) === 0) continue;
     const x = ROW_HEADER_W + cols.start(c) - vp.scrollX;
     drawHeaderCell(d, x, 0, cols.size(c), COL_HEADER_H, columnLetters(c), headerState(sel, "col", c));
   }
   for (let r = v.firstRow; r <= v.lastRow; r++) {
+    if (rows.size(r) === 0) continue;
     const y = COL_HEADER_H + rows.start(r) - vp.scrollY;
     drawHeaderCell(d, 0, y, ROW_HEADER_W, rows.size(r), String(r), headerState(sel, "row", r));
   }
@@ -196,7 +166,8 @@ export function drawGrid(d: DrawInput) {
   ctx.beginPath();
   ctx.rect(ROW_HEADER_W, COL_HEADER_H, vp.width - ROW_HEADER_W, vp.height - COL_HEADER_H);
   ctx.clip();
-  drawCells(d, v);
+  drawCellLayer(d, v);
+  drawSelection(d);
   ctx.restore();
   drawHeaders(d, v);
 }

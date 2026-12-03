@@ -1,6 +1,8 @@
 //! Bubu Excel's Tauri app.
 
 mod commands;
+mod format_cmds;
+mod save_file;
 mod state;
 mod workbook_file;
 
@@ -25,6 +27,17 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         commands::clear_ranges,
         commands::selection_stats,
         workbook_file::open_workbook,
+        save_file::save_workbook,
+        save_file::save_workbook_as,
+        format_cmds::sheet_layout,
+        format_cmds::cell_style,
+        format_cmds::apply_style,
+        format_cmds::merge_loses_data,
+        format_cmds::merge_cells,
+        format_cmds::unmerge_cells,
+        format_cmds::set_col_width,
+        format_cmds::set_row_height,
+        format_cmds::format_preview,
         commands::debug_fill_rows,
     ]
 }
@@ -39,5 +52,16 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         commands::clear_ranges,
         commands::selection_stats,
         workbook_file::open_workbook,
+        save_file::save_workbook,
+        save_file::save_workbook_as,
+        format_cmds::sheet_layout,
+        format_cmds::cell_style,
+        format_cmds::apply_style,
+        format_cmds::merge_loses_data,
+        format_cmds::merge_cells,
+        format_cmds::unmerge_cells,
+        format_cmds::set_col_width,
+        format_cmds::set_row_height,
+        format_cmds::format_preview,
     ]
 }

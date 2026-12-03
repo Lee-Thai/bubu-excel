@@ -1,13 +1,15 @@
 //! Tauri commands called from the UI. They only convert data; the logic lives in crates/.
 
 use bubu_engine::Engine;
-use bubu_model::{CellAddr, CellRange, CellValue};
+use std::collections::HashMap;
+
+use bubu_model::{CellAddr, CellRange, CellStyle, CellValue};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::state::AppState;
 
-type CmdResult<T> = Result<T, String>;
+pub type CmdResult<T> = Result<T, String>;
 
 #[derive(Serialize)]
 pub struct SheetInfo {
@@ -16,14 +18,26 @@ pub struct SheetInfo {
     pub hidden: bool,
 }
 
-/// A cell with data, sent to the grid for drawing.
+/// A cell sent to the grid for drawing: one with data, or an empty one with a fill or borders.
 #[derive(Serialize)]
 pub struct CellView {
     pub row: u32,
     pub col: u32,
     pub text: String,
-    /// "number" | "text" | "bool" | "error"
+    /// "number" | "text" | "bool" | "error" | "empty"
     pub kind: &'static str,
+    /// Index into `RangeData::styles`.
+    pub style: usize,
+    /// Colour chosen by the number format (e.g. [Red]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+/// The cells of a range plus the distinct styles they use.
+#[derive(Serialize)]
+pub struct RangeData {
+    pub cells: Vec<CellView>,
+    pub styles: Vec<CellStyle>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -36,7 +50,7 @@ pub struct RangeArg {
 }
 
 impl RangeArg {
-    fn to_range(self, sheet: u32) -> CellRange {
+    pub fn to_range(self, sheet: u32) -> CellRange {
         CellRange::new(
             sheet,
             self.first_row,
@@ -56,16 +70,17 @@ pub struct StatsView {
     pub average: Option<f64>,
 }
 
-fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<T>) -> CmdResult<T> {
+pub fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<T>) -> CmdResult<T> {
     let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
     f(&mut engine)
 }
 
 /// Like `with_engine` but for commands that edit data: marks the workbook as changed
 /// (so the background recalculation does not overwrite it), then recalculates affected cells.
-fn edit_engine(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<()>) -> CmdResult<()> {
+pub fn edit_engine(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<()>) -> CmdResult<()> {
     let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
     state.bump();
+    state.set_dirty(true);
     f(&mut engine)?;
     engine.recalculate_changed();
     Ok(())
@@ -82,22 +97,40 @@ fn kind_of(v: &CellValue) -> Option<&'static str> {
     }
 }
 
-/// Cells with data in the range, with their display text.
-pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<Vec<CellView>> {
-    let mut out = Vec::new();
+/// Cells with data or visible formatting in the range, with their display text and style.
+pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<RangeData> {
+    let mut cells = Vec::new();
+    let mut styles: Vec<CellStyle> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
     for addr in engine.cells_in(range).map_err(|e| e.to_string())? {
         let value = engine.value(addr).map_err(|e| e.to_string())?;
-        if let Some(kind) = kind_of(&value) {
-            let text = engine.display_text(addr).map_err(|e| e.to_string())?;
-            out.push(CellView {
-                row: addr.row,
-                col: addr.col,
-                text,
-                kind,
-            });
-        }
+        let style = engine.cell_style(addr).map_err(|e| e.to_string())?;
+        let kind = match kind_of(&value) {
+            Some(k) => k,
+            None if style.fill.is_some() || style.borders != Default::default() => "empty",
+            None => continue,
+        };
+        let (text, color) = if kind == "empty" {
+            (String::new(), None)
+        } else {
+            let d = engine.cell_display(addr).map_err(|e| e.to_string())?;
+            (d.text, d.color)
+        };
+        let key = format!("{style:?}");
+        let style = *index.entry(key).or_insert_with(|| {
+            styles.push(style);
+            styles.len() - 1
+        });
+        cells.push(CellView {
+            row: addr.row,
+            col: addr.col,
+            text,
+            kind,
+            style,
+            color,
+        });
     }
-    Ok(out)
+    Ok(RangeData { cells, styles })
 }
 
 #[tauri::command(async)]
@@ -117,7 +150,7 @@ pub fn sheet_list(state: State<'_, AppState>) -> CmdResult<Vec<SheetInfo>> {
 }
 
 #[tauri::command(async)]
-pub fn get_range(state: State<'_, AppState>, sheet: u32, range: RangeArg) -> CmdResult<Vec<CellView>> {
+pub fn get_range(state: State<'_, AppState>, sheet: u32, range: RangeArg) -> CmdResult<RangeData> {
     with_engine(&state, |e| cells_view(e, &range.to_range(sheet)))
 }
 
@@ -200,7 +233,9 @@ mod tests {
         e.set_input(CellAddr::new(0, 2, 1), "=1/0").unwrap();
         e.recalculate();
         let v = cells_view(&e, &CellRange::new(0, 1, 1, 5, 5)).unwrap();
+        assert_eq!(v.styles.len(), 1);
         let kinds: Vec<_> = v
+            .cells
             .iter()
             .map(|c| (c.row, c.col, c.kind, c.text.as_str()))
             .collect();

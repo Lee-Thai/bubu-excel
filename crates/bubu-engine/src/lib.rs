@@ -2,9 +2,15 @@
 //! (see docs/decisions/0002-ironcalc-engine.md).
 
 mod deps;
+mod display;
+mod layout;
 mod range;
+mod save;
+mod style;
 mod verify;
 
+pub use display::{format_display, CellDisplay, FILL_MARK};
+pub use layout::{AxisSize, SheetLayout, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT};
 pub use range::RangeStats;
 pub use verify::{Mismatch, SavedValues};
 
@@ -17,7 +23,7 @@ use ironcalc::base::expressions::types::CellReferenceIndex;
 use ironcalc::base::types::CellType;
 use ironcalc::base::Model;
 
-const LOCALE: &str = "en";
+pub(crate) const LOCALE: &str = "en";
 const LANGUAGE: &str = "en";
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
@@ -27,6 +33,8 @@ pub enum EngineError {
     Load(String),
     #[error("lỗi engine: {0}")]
     Engine(String),
+    #[error("không lưu được file: {0}")]
+    Save(String),
 }
 
 pub type Result<T> = std::result::Result<T, EngineError>;
@@ -209,5 +217,7 @@ impl Engine {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_format;
 #[cfg(test)]
 mod tests_recalc;

@@ -3,8 +3,10 @@
 
 mod address;
 mod range;
+mod style;
 mod value;
 
 pub use address::{column_to_letters, CellAddr};
 pub use range::CellRange;
+pub use style::{BorderLine, Borders, CellStyle, HAlign, LineStyle, StylePatch, VAlign};
 pub use value::{numbers_close, CellValue, ErrorKind};

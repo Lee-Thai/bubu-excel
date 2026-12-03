@@ -9,8 +9,9 @@ Trạng thái: đề xuất. Chốt hoặc đổi sau Sprint 0 (engine) và Spri
 | tauri-plugin-dialog | Hộp thoại mở file (gọi từ Rust) | Plugin chính thức, xem decisions/0007 | app/src-tauri |
 | ironcalc | Engine công thức, đọc ghi xlsx | Rust thuần, MIT/Apache, khoảng 497 hàm. Đã chốt (decisions/0002); ironcalc_base chép trong vendor/ có sửa (decisions/0006) | bubu-engine |
 | calamine | Đọc xlsx (dự phòng) | Đọc nhanh, ổn định | bubu-xlsx |
-| rust_xlsxwriter | Ghi xlsx (dự phòng); tạo file mẫu giả cho test | Ghi đầy đủ định dạng | bubu-xlsx; dev-dependency bubu-engine |
-| serde, serde_json | Truyền dữ liệu Rust <-> giao diện | Chuẩn của Tauri | app/src-tauri |
+| rust_xlsxwriter | Ghi xlsx (dự phòng); tạo file mẫu giả cho test | Ghi đầy đủ định dạng | bubu-xlsx; dev-dependency bubu-engine, bubu-xlsx |
+| zip, quick-xml | Chép lại phần xlsx IronCalc bỏ mất khi lưu (autoFilter, in ấn, màu tab...) | Nhẹ, Rust thuần, xem decisions/0008 | bubu-xlsx |
+| serde, serde_json | Truyền dữ liệu Rust <-> giao diện | Chuẩn của Tauri | app/src-tauri; serde ở bubu-model (kiểu định dạng ô) |
 | unicode-normalization | Bỏ dấu tiếng Việt khi so khớp, tìm kiếm | Chuẩn hoá NFC/NFD đúng | bubu-vi |
 | chrono | Ngày giờ (TODAY, DATE, EOMONTH, DATEDIF) | Phổ biến, đầy đủ | bubu-functions |
 | csv | Xuất CSV (UTF-8 có BOM) | Nhẹ | app/src-tauri |

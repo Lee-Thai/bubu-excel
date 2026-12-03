@@ -62,3 +62,56 @@
   color: var(--icon-muted);
   font-size: 10px;
 }
+select.tb-select {
+  font: 400 var(--font-size-grid) var(--font-ui);
+  color: var(--text);
+  appearance: auto;
+  cursor: pointer;
+}
+.tb-btn.on {
+  background: var(--header-selected);
+}
+.tb-drop {
+  position: relative;
+}
+.tb-drop-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.tb-swatch {
+  width: 16px;
+  height: 3px;
+  margin-top: 1px;
+  border-radius: 1px;
+}
+.tb-panel {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  z-index: 20;
+  background: var(--surface);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+.tb-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  min-width: 160px;
+}
+.tb-menu-item {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font: 400 var(--font-size-grid) var(--font-ui);
+  color: var(--text);
+  cursor: pointer;
+}
+.tb-menu-item:hover {
+  background: var(--selection);
+}

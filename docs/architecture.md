@@ -8,7 +8,7 @@
 | bubu-vi | So khớp và sắp xếp tiếng Việt, bỏ dấu khi tìm | không |
 | bubu-engine | Bọc IronCalc, tham chiếu, tính lại tăng dần, đồ thị phụ thuộc, chặn vòng tròn | model |
 | bubu-functions | Hàm bổ sung ngoài IronCalc, mỗi nhóm một file (math, text, date, lookup, logic) | engine, vi |
-| bubu-xlsx | Đọc ghi xlsx, tiền tố _xlfn., ô gộp, sheet ẩn, autofilter, freeze panes | model, engine |
+| bubu-xlsx | Đọc ghi xlsx, tiền tố _xlfn., ô gộp, sheet ẩn, autofilter, freeze panes; khi lưu chép lại phần IronCalc bỏ mất (decisions/0008) | model, engine |
 | bubu-cli | Công cụ so từng ô với LibreOffice | tất cả |
 | app/src-tauri | Lệnh Tauri (set_cell, get_range, open, save...), menu, tự lưu | tất cả crate |
 
