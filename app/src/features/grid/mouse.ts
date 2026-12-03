@@ -1,4 +1,4 @@
-// Chuột trên lưới: chọn ô/vùng/hàng/cột, kéo mở rộng, kéo đổi kích thước, bấm đúp để sửa.
+// Mouse on the grid: select cells/ranges/rows/columns, drag to extend, drag to resize, double-click to edit.
 import { backend } from "../../shared/api/backend";
 import { useWorkbook } from "../../shared/state/workbook";
 import { selectAll, selectCols, selectRows, single, type Selection } from "../../shared/state/selection";
@@ -19,7 +19,7 @@ function local(ctl: GridController, e: MouseEvent) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 }
 
-/** Gắn xử lý chuột vào phần tử cuộn. Trả về hàm gỡ. */
+/** Attaches mouse handlers to the scroll element. Returns a function that detaches them. */
 export function attachMouse(ctl: GridController, focusEditor: () => void): () => void {
   const el = ctl.scroller!;
   let drag: Drag | null = null;
@@ -32,8 +32,8 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
     else st.setSelection(next);
   };
 
-  /** Kéo chọn ra ngoài mép thì tự cuộn theo. Kéo chọn cột chỉ cuộn ngang, kéo chọn hàng chỉ cuộn dọc
-   *  (bấm tiêu đề cột thì chuột nằm phía trên vùng ô, không được hiểu là kéo lên). */
+  /** Auto-scrolls when a selection drag leaves the edge. Column drags only scroll horizontally, row drags only vertically
+   *  (clicking a column header puts the mouse above the cells, which must not count as dragging up). */
   const autoScroll = () => {
     if (!drag) return;
     const { width, height, scrollX, scrollY } = ctl.vp;
@@ -61,7 +61,7 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
   const onMove = (e: MouseEvent) => {
     last = local(ctl, e);
     if (!drag) return;
-    // WebView trên macOS đôi khi không gửi mouseup (chạm touchpad): hết giữ chuột thì dừng kéo.
+    // The macOS WebView sometimes drops mouseup (touchpad taps): stop dragging once no button is held.
     if (e.buttons === 0) {
       onUp();
       return;
@@ -89,7 +89,7 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
   const onDown = (e: MouseEvent) => {
     if (e.button !== 0) return;
     const { x, y } = local(ctl, e);
-    // Bỏ qua khi bấm vào thanh cuộn.
+    // Ignore clicks on the scrollbar.
     if (x >= el.clientWidth || y >= el.clientHeight) return;
     e.preventDefault();
     focusEditor();
@@ -142,7 +142,7 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
       .catch((err) => st.reportError(err));
   };
 
-  /** Đổi con trỏ chuột khi ở mép tiêu đề hàng/cột. */
+  /** Changes the cursor over row/column header edges. */
   const onHover = (e: MouseEvent) => {
     if (drag) return;
     const { x, y } = local(ctl, e);
@@ -159,7 +159,7 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
     e.preventDefault();
     if (drag && e.buttons === 0) onUp();
     const unit = e.deltaMode === 1 ? ctl.rows.defaultSize : e.deltaMode === 2 ? ctl.vp.height : 1;
-    // Shift + lăn chuột: cuộn ngang.
+    // Shift + wheel: scroll horizontally.
     const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
     const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
     ctl.setScroll(ctl.vp.scrollX + dx * unit, ctl.vp.scrollY + dy * unit);

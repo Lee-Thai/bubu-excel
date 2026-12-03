@@ -1,5 +1,5 @@
-//! Thao tác trên vùng ô: đọc ô có dữ liệu, xoá, thống kê cho thanh trạng thái.
-//! Chỉ duyệt các ô đang tồn tại (lưu thưa), không quét từng ô của cả cột.
+//! Range operations: reading cells with data, clearing, statistics for the status bar.
+//! Only visits cells that exist (sparse storage), never scans every cell of a whole column.
 
 use std::collections::HashSet;
 
@@ -8,12 +8,12 @@ use ironcalc::base::expressions::types::Area;
 
 use crate::{Engine, EngineError, Result};
 
-/// Số liệu của vùng đang chọn (như thanh trạng thái Excel).
+/// Statistics of the selected range (like Excel's status bar).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RangeStats {
-    /// Số ô không trống (COUNTA).
+    /// Number of non-empty cells (COUNTA).
     pub count: usize,
-    /// Số ô là số.
+    /// Number of numeric cells.
     pub numeric_count: usize,
     pub sum: f64,
 }
@@ -25,7 +25,7 @@ impl RangeStats {
 }
 
 impl Engine {
-    /// Các ô đang tồn tại trong vùng (có giá trị hoặc định dạng), theo hàng rồi cột.
+    /// Existing cells in the range (with a value or formatting), by row then column.
     pub fn cells_in(&self, range: &CellRange) -> Result<Vec<CellAddr>> {
         let ws = self
             .model
@@ -52,21 +52,21 @@ impl Engine {
         Ok(out)
     }
 
-    /// Chữ hiển thị trong ô (đã áp định dạng số của ô).
+    /// Text displayed in the cell (with the cell's number format applied).
     pub fn display_text(&self, addr: CellAddr) -> Result<String> {
         self.model
             .get_formatted_cell_value(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
 
-    /// Nội dung gốc của ô như người dùng đã gõ (công thức có "="), cho thanh công thức.
+    /// The cell's raw content as the user typed it (formulas with "="), for the formula bar.
     pub fn input_text(&self, addr: CellAddr) -> Result<String> {
         self.model
             .get_localized_cell_content(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
 
-    /// Xoá nội dung (giữ định dạng) các ô trong vùng.
+    /// Clears the contents (keeping formatting) of the cells in the range.
     pub fn clear_range(&mut self, range: &CellRange) -> Result<()> {
         for addr in self.cells_in(range)? {
             let had_formula = self.has_formula(addr);
@@ -85,7 +85,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Đếm, tổng, trung bình của các vùng (ô nằm ở nhiều vùng chỉ tính một lần).
+    /// Count, sum and average of the ranges (cells in several ranges are counted once).
     pub fn stats(&self, ranges: &[CellRange]) -> Result<RangeStats> {
         let mut seen = HashSet::new();
         let mut stats = RangeStats::default();

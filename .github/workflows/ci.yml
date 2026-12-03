@@ -47,7 +47,7 @@ jobs:
         working-directory: app
         run: npm test
 
-      # Build frontend trước: Tauri nhúng app/dist khi biên dịch bubu-app.
+      # Build the frontend first: Tauri embeds app/dist when compiling bubu-app.
       - name: Build frontend (tsc + vite)
         working-directory: app
         run: npm run build

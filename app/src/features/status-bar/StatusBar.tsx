@@ -1,4 +1,4 @@
-// Thanh trạng thái: chế độ (Sẵn sàng/Nhập/Sửa) và Trung bình, Đếm, Tổng của vùng chọn.
+// Status bar: mode (Ready/Enter/Edit), the Excel self-check warning, and Count and Sum of the selection.
 import { useEffect, useState } from "react";
 import { backend } from "../../shared/api/backend";
 import type { StatsView } from "../../shared/api/types";

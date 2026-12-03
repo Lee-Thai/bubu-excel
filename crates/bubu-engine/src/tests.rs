@@ -32,7 +32,7 @@ fn errors_and_text() {
 
 #[test]
 fn last_cell_of_sheet() {
-    // Giới hạn mục tiêu: 1.048.576 hàng x 16.384 cột (XFD1048576).
+    // Target limits: 1,048,576 rows x 16,384 columns (XFD1048576).
     let mut e = Engine::new_empty().unwrap();
     e.set_input(a(1_048_576, 16_384), "7").unwrap();
     e.set_input(a(1, 1), "=XFD1048576+1").unwrap();
@@ -77,7 +77,7 @@ fn range_read_clear_and_stats() {
     assert_eq!(e.input_text(a(5, 2)).unwrap(), "=B2+B3");
     assert_eq!(e.input_text(a(9, 9)).unwrap(), "");
 
-    // Cả cột B: chỉ duyệt ô có thật, gồm cả ô ở hàng 500.000.
+    // Whole column B: only visits existing cells, including one at row 500,000.
     let col_b = CellRange::new(0, 1, 2, 1_048_576, 2);
     let s = e.stats(&[col_b, visible]).unwrap();
     assert_eq!(s.count, 5);

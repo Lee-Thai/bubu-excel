@@ -1,4 +1,4 @@
-// Thanh công cụ theo artboard. Sprint 1 chỉ có giao diện; chức năng làm ở Sprint 3-4.
+// Toolbar from the artboard. Sprint 1 only has the UI; the features come in Sprints 3-4.
 import type { ReactNode } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { icons } from "./icons";

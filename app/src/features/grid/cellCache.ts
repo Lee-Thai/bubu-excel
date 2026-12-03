@@ -1,4 +1,4 @@
-// Bộ nhớ đệm các ô quanh vùng đang nhìn thấy, tải từ Rust theo từng khối.
+// Cache of the cells around the visible area, loaded from Rust in blocks.
 import type { CellView, RangeArg } from "../../shared/api/types";
 
 export class CellCache {

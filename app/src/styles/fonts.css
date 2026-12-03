@@ -1,4 +1,4 @@
-/* Inter nhúng sẵn (chạy offline), chỉ lấy bảng chữ Latin và tiếng Việt. */
+/* Bundled Inter (works offline), Latin and Vietnamese subsets only. */
 @import "@fontsource/inter/latin-400.css";
 @import "@fontsource/inter/latin-500.css";
 @import "@fontsource/inter/latin-600.css";

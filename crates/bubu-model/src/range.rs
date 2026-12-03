@@ -1,4 +1,4 @@
-/// Vùng chữ nhật trong một sheet, hàng và cột tính từ 1, gồm cả hai đầu.
+/// A rectangular range in one sheet, rows and columns from 1, both ends inclusive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CellRange {
     pub sheet: u32,
@@ -9,7 +9,7 @@ pub struct CellRange {
 }
 
 impl CellRange {
-    /// Tạo vùng từ hai góc bất kỳ (tự sắp lại cho đúng thứ tự).
+    /// Builds a range from any two corners (reordered as needed).
     pub fn new(sheet: u32, row_a: u32, col_a: u32, row_b: u32, col_b: u32) -> Self {
         Self {
             sheet,

@@ -1,6 +1,6 @@
-/* Design tokens, nguồn: docs/design/design-tokens.md. Component chỉ dùng biến ở đây. */
+/* Design tokens, source: docs/design/design-tokens.md. Components only use the variables here. */
 :root {
-  /* Màu */
+  /* Colours */
   --bg-app: #eef1f5;
   --bar-dark: #1b2a41;
   --bar-dark-text: #e8ecf3;
@@ -41,7 +41,7 @@
   --font-size-dialog: 14px;
   --font-size-dialog-title: 16px;
 
-  /* Lưới */
+  /* Grid */
   --cell-height: 26px;
   --row-header-width: 52px;
   --col-a-width: 280px;
@@ -55,12 +55,12 @@
   --bar-sheet-tabs: 36px;
   --bar-status: 26px;
 
-  /* Bo góc */
+  /* Corner radii */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-dialog: 12px;
 
-  /* Kích thước cửa sổ, hộp thoại */
+  /* Window and dialog sizes */
   --dialog-format-width: 760px;
   --dialog-format-height: 640px;
   --popup-width: 420px;

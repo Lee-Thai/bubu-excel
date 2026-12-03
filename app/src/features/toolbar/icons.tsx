@@ -1,4 +1,4 @@
-// Icon thanh công cụ, lấy từ artboard docs/design/reference/Main.dc.html.
+// Toolbar icons, taken from the artboard docs/design/reference/Main.dc.html.
 import type { ReactNode } from "react";
 
 const svg = (children: ReactNode) => (

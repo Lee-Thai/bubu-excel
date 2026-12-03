@@ -1,4 +1,4 @@
-// Thanh công thức: ô tên (địa chỉ ô) và nội dung ô, đồng bộ với ô đang sửa.
+// Formula bar: name box (cell address) and cell content, kept in sync with the cell being edited.
 import { useEffect, useState } from "react";
 import { a1 } from "../../shared/address";
 import { backend } from "../../shared/api/backend";

@@ -1,5 +1,5 @@
-//! Mở file xlsx: hộp thoại chọn file, nạp workbook (dùng giá trị Excel đã lưu
-//! nên hiện ngay), rồi tính lại toàn bộ ở luồng nền và thay vào khi xong.
+//! Opening xlsx files: file dialog, loading the workbook (showing the values Excel saved
+//! so it appears at once), then a full recalculation on a background thread, swapped in when done.
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +11,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::state::AppState;
 
-/// Sự kiện gửi giao diện khi việc tính lại chạy nền kết thúc (đã thay vào hay bỏ).
+/// Event sent to the UI when the background recalculation ends (swapped in or discarded).
 pub const RECALCULATED_EVENT: &str = "workbook-recalculated";
 
 #[derive(Serialize)]
@@ -20,15 +20,15 @@ pub struct OpenedView {
     pub file_name: String,
 }
 
-/// Tối đa số ô lệch gửi lên giao diện (tổng số vẫn báo đủ).
+/// Maximum number of mismatching cells sent to the UI (the total is still reported in full).
 const MAX_MISMATCHES: usize = 500;
 
-/// Kết quả tính lại chạy nền và tự kiểm so với Excel.
+/// Result of the background recalculation and of the self-check against Excel.
 #[derive(Serialize, Clone)]
 pub struct RecalcDone {
-    /// Bản tính lại đã thay vào (false nếu người dùng đã sửa trong lúc chờ).
+    /// Whether the recalculated copy was swapped in (false if the user edited in the meantime).
     pub applied: bool,
-    /// Đã kiểm được so với giá trị Excel lưu trong file.
+    /// Whether the check against the values Excel saved in the file ran.
     pub checked: bool,
     pub total: usize,
     pub mismatches: Vec<MismatchView>,
@@ -43,7 +43,7 @@ pub struct MismatchView {
     pub engine: ValueView,
 }
 
-/// Giá trị thô: số gửi nguyên dạng để giao diện tự định dạng.
+/// Raw value: numbers are sent unformatted so the UI formats them.
 #[derive(Serialize, Clone)]
 pub struct ValueView {
     /// "empty" | "number" | "text" | "bool" | "error"
@@ -78,7 +78,7 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Hiện hộp thoại chọn file rồi mở. Trả None nếu người dùng bấm Huỷ.
+/// Shows the file dialog and opens the file. Returns None if the user cancels.
 #[tauri::command]
 pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result<Option<OpenedView>, String> {
     let picked = app
@@ -110,8 +110,8 @@ fn install(state: &AppState, engine: Engine, path: &Path) -> Result<u64, String>
     Ok(state.bump())
 }
 
-/// Nạp bản thứ hai, tính lại toàn bộ, rồi thay vào nếu từ lúc mở chưa có ai sửa.
-/// Nếu đã sửa thì bỏ: các ô bị sửa và ô phụ thuộc đã được tính lại tăng dần.
+/// Loads a second copy, recalculates it fully, and swaps it in if nobody edited since opening.
+/// If there were edits it is discarded: edited cells and their dependents were already recalculated incrementally.
 fn recalc_in_background(app: AppHandle, path: PathBuf, generation: u64) {
     std::thread::spawn(move || {
         let done = recalc_and_swap(&app, &path, generation).unwrap_or(RecalcDone {
@@ -124,7 +124,7 @@ fn recalc_in_background(app: AppHandle, path: PathBuf, generation: u64) {
     });
 }
 
-/// Tính lại bản mới, so với giá trị Excel đã lưu, rồi thay vào nếu chưa ai sửa.
+/// Recalculates the new copy, compares it with the values Excel saved, then swaps it in if nobody edited.
 fn recalc_and_swap(app: &AppHandle, path: &Path, generation: u64) -> Option<RecalcDone> {
     let mut fresh = Engine::open_xlsx(path).ok()?;
     let saved = fresh.saved_formula_values().ok()?;

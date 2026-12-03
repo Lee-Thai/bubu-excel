@@ -1,4 +1,4 @@
-// Menu tiếng Việt. Sprint 2 có menu Tệp > Mở…; các mục khác có chức năng ở sprint sau.
+// Vietnamese menu. Sprint 2 adds File > Open…; the other items get features in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";

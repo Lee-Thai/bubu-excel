@@ -1,11 +1,11 @@
-// Phím di chuyển khi không sửa ô. Hàm thuần để test được.
+// Navigation keys when not editing. Pure functions so they can be tested.
 import { MAX_COLS, MAX_ROWS } from "../../shared/address";
 import { clampPos, single, type Pos, type Selection } from "../../shared/state/selection";
 
 export interface KeyInput {
   key: string;
   shift: boolean;
-  /** Ctrl trên Windows, Cmd trên Mac. */
+  /** Ctrl on Windows, Cmd on Mac. */
   mod: boolean;
 }
 
@@ -24,7 +24,7 @@ function move(p: Pos, d: Pos, toEdge: boolean): Pos {
   };
 }
 
-/** Trả về vùng chọn mới, hoặc null nếu phím không phải phím di chuyển. */
+/** Returns the new selection, or null if the key is not a navigation key. */
 export function navigate(sel: Selection, k: KeyInput, pageRows: number): Selection | null {
   const arrow = ARROWS[k.key];
   if (arrow) {

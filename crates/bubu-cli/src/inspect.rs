@@ -1,4 +1,4 @@
-//! `bubu-cli inspect`: số liệu tổng hợp và so engine với giá trị Excel đã lưu.
+//! `bubu-cli inspect`: summary statistics, and engine results vs the values Excel saved.
 
 use std::collections::BTreeMap;
 use std::time::Instant;

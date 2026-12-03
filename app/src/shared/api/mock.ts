@@ -1,5 +1,5 @@
-// Backend giả cho trình duyệt khi phát triển giao diện. Không tính công thức:
-// chỉ lưu chữ người dùng gõ. Logic thật nằm trong Rust.
+// Mock backend for the browser during UI development. It does not compute formulas:
+// it only stores what the user types. The real logic lives in Rust.
 import type { Backend, CellKind, CellView, RangeArg } from "./types";
 
 function kindOf(input: string): CellKind {
@@ -22,7 +22,7 @@ export function createMockBackend(): Backend {
       return [{ index: 0, name: "Sheet1", hidden: false }];
     },
     async openWorkbook() {
-      // Trình duyệt thường không mở được file của máy; chỉ có trong app Tauri.
+      // A plain browser cannot open local files; only the Tauri app can.
       return null;
     },
     async onRecalculated() {

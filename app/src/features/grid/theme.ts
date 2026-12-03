@@ -1,4 +1,4 @@
-// Màu và kích thước lưới, đọc từ tokens.css để không gõ cứng mã màu.
+// Grid colours and sizes, read from tokens.css so no colour codes are hard-coded.
 
 export const ROW_HEADER_W = 52;
 export const COL_HEADER_H = 26;

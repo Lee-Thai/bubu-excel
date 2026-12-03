@@ -1,5 +1,5 @@
-// Cầu nối tới Rust qua lệnh Tauri. Khi chạy trong trình duyệt thường (npm run dev,
-// không có Tauri) thì dùng bản giả trong bộ nhớ để thử giao diện.
+// Bridge to Rust through Tauri commands. In a plain browser (npm run dev,
+// no Tauri) an in-memory mock is used to try out the UI.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Backend, RecalcDone } from "./types";

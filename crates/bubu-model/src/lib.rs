@@ -1,5 +1,5 @@
-//! bubu-model: kiểu dữ liệu chung của bảng tính (ô, giá trị, lỗi Excel).
-//! Không phụ thuộc crate nào khác trong workspace.
+//! bubu-model: shared spreadsheet data types (cells, values, Excel errors).
+//! Depends on no other crate in the workspace.
 
 mod address;
 mod range;

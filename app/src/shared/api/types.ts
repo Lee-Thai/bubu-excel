@@ -1,4 +1,4 @@
-// Kiểu dữ liệu trao đổi với Rust (khớp app/src-tauri/src/commands.rs).
+// Data types exchanged with Rust (must match app/src-tauri/src/commands.rs).
 
 export type CellKind = "number" | "text" | "bool" | "error";
 
@@ -19,7 +19,7 @@ export interface RangeArg {
 export interface SheetInfo {
   index: number;
   name: string;
-  /** Sheet ẩn trong file xlsx: không hiện tab. */
+  /** Sheet hidden in the xlsx file: no tab is shown. */
   hidden: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface ValueView {
   text: string;
 }
 
-/** Ô engine tính khác giá trị Excel đã lưu trong file. */
+/** A cell the engine computes differently from the value Excel saved in the file. */
 export interface MismatchView {
   sheet: number;
   row: number;
@@ -41,7 +41,7 @@ export interface MismatchView {
   engine: ValueView;
 }
 
-/** Kết quả tính lại chạy nền sau khi mở file (khớp app/src-tauri/src/workbook_file.rs). */
+/** Result of the background recalculation after opening a file (must match app/src-tauri/src/workbook_file.rs). */
 export interface RecalcDone {
   applied: boolean;
   checked: boolean;
@@ -63,10 +63,10 @@ export interface Backend {
   setCell(sheet: number, row: number, col: number, input: string): Promise<void>;
   clearRanges(sheet: number, ranges: RangeArg[]): Promise<void>;
   selectionStats(sheet: number, ranges: RangeArg[]): Promise<StatsView>;
-  /** Hộp thoại chọn file xlsx rồi mở; null nếu bấm Huỷ. */
+  /** Shows the xlsx file dialog and opens the file; null if cancelled. */
   openWorkbook(): Promise<OpenedView | null>;
-  /** Gọi `cb` khi bản tính lại toàn bộ chạy nền đã xong. Trả hàm huỷ đăng ký. */
+  /** Calls `cb` when the background full recalculation finishes. Returns an unsubscribe function. */
   onRecalculated(cb: (done: RecalcDone) => void): Promise<() => void>;
-  /** Chỉ bản dev: điền dữ liệu giả để thử cuộn. */
+  /** Dev only: fills fake data to test scrolling. */
   debugFillRows(sheet: number, rows: number): Promise<void>;
 }

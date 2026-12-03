@@ -1,4 +1,4 @@
-/// Lỗi Excel trong một ô.
+/// An Excel error in a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ErrorKind {
     Null,
@@ -11,9 +11,9 @@ pub enum ErrorKind {
     Spill,
     Calc,
     Circ,
-    /// Lỗi chung (#ERROR!) của engine.
+    /// The engine's generic error (#ERROR!).
     Error,
-    /// Hàm chưa được hỗ trợ (#N/IMPL!).
+    /// Function not implemented yet (#N/IMPL!).
     NotImplemented,
 }
 
@@ -55,7 +55,7 @@ impl ErrorKind {
     }
 }
 
-/// Giá trị đã tính của một ô.
+/// The computed value of a cell.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CellValue {
     Empty,
@@ -66,7 +66,7 @@ pub enum CellValue {
 }
 
 impl CellValue {
-    /// Tên loại giá trị, dùng khi báo lệch mà không lộ nội dung ô.
+    /// Name of the value's type, used to report differences without revealing cell contents.
     pub fn kind(&self) -> &'static str {
         match self {
             CellValue::Empty => "trống",
@@ -98,9 +98,9 @@ mod tests {
     }
 }
 
-/// Hai số coi như bằng nhau nếu chỉ lệch do sai số số thực của máy tính
-/// (kiểu 0,1 + 0,2 = 0,30000000000000004): lệch tương đối dưới 1e-12 và
-/// tuyệt đối dưới 0,001. Lệch 0,01 đồng trở lên luôn bị coi là khác.
+/// Two numbers count as equal if they differ only by floating-point noise
+/// (like 0.1 + 0.2 = 0.30000000000000004): relative difference below 1e-12 and
+/// absolute difference below 0.001. A difference of 0.01 or more always counts as different.
 pub fn numbers_close(a: f64, b: f64) -> bool {
     let diff = (a - b).abs();
     let scale = a.abs().max(b.abs()).max(1.0);
@@ -122,7 +122,7 @@ mod close_tests {
 }
 
 impl CellValue {
-    /// Bằng nhau, số lệch cực nhỏ do làm tròn vẫn tính là bằng.
+    /// Equality where tiny rounding differences in numbers still count as equal.
     pub fn same_as(&self, other: &CellValue) -> bool {
         match (self, other) {
             (CellValue::Number(a), CellValue::Number(b)) => numbers_close(*a, *b),

@@ -1,4 +1,4 @@
-//! bubu-functions: xem docs/architecture.md. Sprint 0 chỉ dựng khung.
+//! bubu-functions: see docs/architecture.md. Sprint 0 only sets up the skeleton.
 use bubu_engine as _;
 use bubu_vi as _;
 

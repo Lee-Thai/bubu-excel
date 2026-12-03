@@ -1,5 +1,5 @@
-// Tự kiểm khi mở file: nếu app tính khác giá trị Excel đã lưu thì hiện cảnh báo
-// ở thanh trạng thái; bấm vào để xem danh sách ô và nhảy tới từng ô.
+// Self-check on open: if the app computes something different from the values Excel saved,
+// show a warning in the status bar; click it to list the cells and jump to each one.
 import { useEffect, useRef, useState } from "react";
 import type { MismatchView, ValueView } from "../../shared/api/types";
 import { a1 } from "../../shared/address";

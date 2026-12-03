@@ -1,5 +1,5 @@
-//! `bubu-cli recalc`: đo tính lại tăng dần trên file thật và kiểm nó cho cùng
-//! kết quả với tính lại toàn bộ. Chỉ in số liệu tổng hợp và địa chỉ ô.
+//! `bubu-cli recalc`: measures incremental recalculation on a real file and checks it gives
+//! the same results as a full recalculation. Prints only summary numbers and cell addresses.
 
 use std::time::Instant;
 
@@ -8,10 +8,10 @@ use bubu_model::{CellAddr, CellValue};
 
 use crate::Options;
 
-/// Số ô được sửa thử, rải đều trên các ô số không phải công thức.
+/// Number of test edits, spread evenly over numeric non-formula cells.
 const EDITS: usize = 20;
 
-/// Địa chỉ ô, sheet theo số thứ tự (không in tên sheet).
+/// Cell address with the sheet as an index (never prints sheet names).
 fn label(a: CellAddr) -> String {
     format!("Sheet#{}!{}", a.sheet + 1, a.a1())
 }
@@ -29,7 +29,7 @@ pub fn run(opts: &Options) -> Result<bool, String> {
     let t = Instant::now();
     engine.recalculate();
     let full_ms = t.elapsed().as_millis();
-    // Giống app khi mở file: so với giá trị Excel đã lưu (bỏ ô ngày giờ, ngẫu nhiên).
+    // Same as the app on open: compare with the values Excel saved (skipping date/time and random cells).
     let check = engine.compare_with_saved(&saved).map_err(|e| e.to_string())?;
     println!("Tự kiểm khi mở (so với Excel lưu sẵn): {} ô lệch", check.len());
     for m in check.iter().take(opts.limit) {

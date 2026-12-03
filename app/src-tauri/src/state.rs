@@ -1,4 +1,4 @@
-//! Trạng thái app: workbook đang mở, giữ trong Mutex để các lệnh Tauri dùng chung.
+//! App state: the open workbook, kept in a Mutex shared by the Tauri commands.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -8,10 +8,10 @@ use bubu_engine::Engine;
 
 pub struct AppState {
     pub engine: Mutex<Engine>,
-    /// File đang mở (None nếu là bảng tính mới).
+    /// The open file (None for a new workbook).
     pub file: Mutex<Option<PathBuf>>,
-    /// Tăng mỗi khi mở file hoặc sửa ô. Bản tính lại chạy nền chỉ được thay
-    /// workbook nếu số này chưa đổi từ lúc nó bắt đầu.
+    /// Bumped on every file open or cell edit. A background recalculation may only
+    /// replace the workbook if this number has not changed since it started.
     pub generation: AtomicU64,
 }
 

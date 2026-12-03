@@ -1,6 +1,6 @@
-//! Lấy tên hàm từ chuỗi công thức (bỏ qua chữ trong "..." và tên sheet trong '...').
+//! Extracts function names from formula text (skipping "..." strings and '...' sheet names).
 
-/// Tên hàm viết hoa, đã bỏ tiền tố _xlfn./_xlws.
+/// Upper-case function names with the _xlfn./_xlws. prefixes removed.
 pub fn function_names(formula: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut ident = String::new();

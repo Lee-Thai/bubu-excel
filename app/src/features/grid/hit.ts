@@ -1,4 +1,4 @@
-// Xác định chuột đang ở đâu trên lưới (ô, tiêu đề, mép để kéo đổi kích thước).
+// Works out where the mouse is on the grid (cell, header, edge for resizing).
 import type { AxisSizes } from "./geometry";
 import type { Viewport } from "./draw";
 import { COL_HEADER_H, ROW_HEADER_W } from "./theme";
@@ -17,7 +17,7 @@ export function hitTest(x: number, y: number, vp: Viewport, cols: AxisSizes, row
   if (x < ROW_HEADER_W && y < COL_HEADER_H) return { area: "corner" };
   if (y < COL_HEADER_H) {
     const lx = x - ROW_HEADER_W + vp.scrollX;
-    // Gần mép phải của cột này, hoặc mép phải của cột bên trái.
+    // Near the right edge of this column, or the right edge of the column to its left.
     let resizeCol: number | null = null;
     if (Math.abs(cols.end(col) - lx) <= EDGE) resizeCol = col;
     else if (col > 1 && Math.abs(cols.start(col) - lx) <= EDGE) resizeCol = col - 1;
