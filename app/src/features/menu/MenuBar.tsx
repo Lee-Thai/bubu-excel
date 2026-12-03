@@ -29,9 +29,7 @@ function entries(menu: string): Entry[] | null {
     const f = vi.formatMenu;
     return [
       { label: f.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() },
-      { label: f.mergeCenter, run: () => void mergeSelection("center") },
-      { label: f.mergeAcross, run: () => void mergeSelection("across") },
-      { label: f.mergeCells, run: () => void mergeSelection("cells") },
+      { label: f.merge, run: () => void mergeSelection("center") },
       { label: f.unmerge, run: () => void unmergeSelection() },
     ];
   }

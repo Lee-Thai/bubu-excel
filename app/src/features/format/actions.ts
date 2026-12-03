@@ -74,7 +74,7 @@ export async function applyBorders(preset: BorderPreset, line: BorderLine = { st
   }
 }
 
-export type MergeMode = "center" | "across" | "cells";
+export type MergeMode = "center" | "cells";
 
 /** Merge button: unmerges if the selection holds merged cells, otherwise merges and centers. */
 export async function toggleMerge() {
@@ -85,26 +85,20 @@ export async function toggleMerge() {
 }
 
 /**
- * Merges the selection like Excel: "center" (Merge & Center), "across" (each row of the
- * selection on its own) or "cells" (no alignment change). Asks first if values would be lost.
+ * Merges the selection like Excel: "center" (Merge & Center, toolbar and menu) or "cells"
+ * (no alignment change, Format Cells dialog). Asks first if values would be lost.
  */
 export async function mergeSelection(mode: MergeMode) {
   const st = useWorkbook.getState();
   if (st.editing) await st.commitEdit(null);
   const { sheet, range } = current();
-  const parts =
-    mode === "across"
-      ? Array.from({ length: range.lastRow - range.firstRow + 1 }, (_, i) => ({ ...range, firstRow: range.firstRow + i, lastRow: range.firstRow + i }))
-      : [range];
-  const merges = parts.filter((r) => r.firstCol !== r.lastCol || r.firstRow !== r.lastRow);
-  if (!merges.length) return;
+  if (range.firstRow === range.lastRow && range.firstCol === range.lastCol) return;
   try {
-    let loses = false;
-    for (const r of merges) if (!loses && (await backend.mergeLosesData(sheet, r))) loses = true;
-    if (loses && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel))) return;
+    if ((await backend.mergeLosesData(sheet, range)) && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel)))
+      return;
     // Merged cells already inside the selection are replaced by the new merge.
     await backend.unmergeCells(sheet, range);
-    for (const r of merges) await backend.mergeCells(sheet, r);
+    await backend.mergeCells(sheet, range);
     if (mode === "center") await backend.applyStyle(sheet, [range], { hAlign: "center" });
     useWorkbook.setState({ dirty: true });
     st.dataChanged();

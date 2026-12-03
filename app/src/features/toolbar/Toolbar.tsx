@@ -96,9 +96,7 @@ const BORDER_PRESETS: [BorderPreset, string][] = [
 ];
 
 const MERGE_ITEMS: [string, () => Promise<void>][] = [
-  [t.mergeCenter, () => mergeSelection("center")],
-  [t.mergeAcross, () => mergeSelection("across")],
-  [t.mergeCells, () => mergeSelection("cells")],
+  [t.mergeShort, () => mergeSelection("center")],
   [t.unmerge, unmergeSelection],
 ];
 
