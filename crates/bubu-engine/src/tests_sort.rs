@@ -222,3 +222,19 @@ fn a_selected_column_sorts_its_whole_table() {
     let got: Vec<String> = (4..=9).map(|r| text(&e, r, 1)).collect();
     assert_eq!(got, ["", "Ân", "ăn uống", "Đức", "Bình", "An"]);
 }
+
+#[test]
+fn sorting_from_the_filter_header_ignores_the_selection() {
+    // Title above the table; the ▾ list sorts from the filter's header cell.
+    let mut e = ledger();
+    e.insert(0, Axis::Rows, 1, 2).unwrap();
+    e.set_input(a(1, 1), "Sổ chi tiêu").unwrap();
+    e.merge_cells(&CellRange::new(0, 1, 1, 1, 3), true).unwrap();
+    e.set_auto_filter(0, Some(CellRange::new(0, 3, 1, 8, 3))).unwrap();
+    e.recalculate_changed();
+    e.sort_selection(&CellRange::new(0, 3, 2, 3, 2), 2, true).unwrap();
+    // The filter grows over the total row just below it, as Excel's does.
+    let got: Vec<String> = (4..=9).map(|r| text(&e, r, 1)).collect();
+    assert_eq!(got, ["", "Ân", "ăn uống", "Đức", "Bình", "An"]);
+    assert_eq!(text(&e, 1, 1), "Sổ chi tiêu");
+}

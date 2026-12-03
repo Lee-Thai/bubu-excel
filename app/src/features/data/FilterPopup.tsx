@@ -9,14 +9,15 @@ import { filterColumn, sortSelection } from "./actions";
 import "./FilterPopup.css";
 
 interface PopupState {
-  open: { col: number; x: number; y: number } | null;
+  /** `row` is the filter's header row. */
+  open: { row: number; col: number; x: number; y: number } | null;
 }
 
 const usePopup = create<PopupState>(() => ({ open: null }));
 
-/** Opens the list of column `col` with its top-left corner at (x, y) in the window. */
-export function openFilterPopup(col: number, x: number, y: number) {
-  usePopup.setState({ open: { col, x, y } });
+/** Opens the list of column `col` (header in `row`) with its top-left corner at (x, y) in the window. */
+export function openFilterPopup(row: number, col: number, x: number, y: number) {
+  usePopup.setState({ open: { row, col, x, y } });
 }
 
 const close = () => usePopup.setState({ open: null });
@@ -27,7 +28,7 @@ export function FilterPopup() {
   return <Popup key={`${open.col}:${open.x}:${open.y}`} {...open} />;
 }
 
-function Popup({ col, x, y }: { col: number; x: number; y: number }) {
+function Popup({ row, col, x, y }: { row: number; col: number; x: number; y: number }) {
   const t = vi.filter;
   const ref = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState<FilterValue[] | null>(null);
@@ -99,7 +100,8 @@ function Popup({ col, x, y }: { col: number; x: number; y: number }) {
   };
   const sort = (descending: boolean) => {
     close();
-    void sortSelection(descending, col);
+    // The filter's rows, wherever the selection is.
+    void sortSelection(descending, col, { firstRow: row, lastRow: row, firstCol: col, lastCol: col });
   };
 
   return (

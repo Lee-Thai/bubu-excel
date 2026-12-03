@@ -169,7 +169,7 @@ export function attachMouse(ctl: GridController, focusEditor: () => void): () =>
       if (st.editing) void st.commitEdit(null);
       const b = filterButtonRect(ctl.filter, filterCol, ctl.vp, ctl.cols, ctl.rows);
       const box = el.getBoundingClientRect();
-      openFilterPopup(filterCol, box.left + b.x + b.w - 240, box.top + b.y + b.h + 2);
+      openFilterPopup(ctl.filter.firstRow, filterCol, box.left + b.x + b.w - 240, box.top + b.y + b.h + 2);
       return;
     }
     const source = st.editing ? null : fillSource(sel, ctl.merged);

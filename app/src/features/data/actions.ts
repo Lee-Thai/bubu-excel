@@ -1,5 +1,6 @@
 // Data menu: sort and AutoFilter. The engine decides the rows (bubu-engine sort.rs, filter.rs).
 import { backend } from "../../shared/api/backend";
+import type { RangeArg } from "../../shared/api/types";
 import { selectionRange } from "../../shared/state/selection";
 import { useWorkbook } from "../../shared/state/workbook";
 
@@ -16,10 +17,10 @@ async function run(action: (sheet: number) => Promise<void>) {
   }
 }
 
-/** Sorts the data around the selection by the active cell's column (or `col`). */
-export async function sortSelection(descending: boolean, col?: number) {
+/** Sorts the data around the selection (or `at`) by the active cell's column (or `col`). */
+export async function sortSelection(descending: boolean, col?: number, at?: RangeArg) {
   const st = useWorkbook.getState();
-  const range = selectionRange(st.selection);
+  const range = at ?? selectionRange(st.selection);
   await run((sheet) => backend.sortRange(sheet, range, col ?? st.selection.active.col, descending));
 }
 
