@@ -3,6 +3,7 @@ import { MAX_ROWS, a1, columnLetters } from "../../../shared/address";
 import { inSelection, selectRows, selectionRange, single } from "../../../shared/state/selection";
 import { AxisSizes } from "../geometry";
 import { navigate, TabReturn } from "../keys";
+import { rangeToLoad } from "../panes";
 
 describe("AxisSizes", () => {
   it("tính vị trí với kích thước đã đổi", () => {
@@ -90,5 +91,14 @@ describe("Tab then Enter", () => {
     press("ArrowRight");
     press("Enter");
     expect(sel.active).toEqual({ row: 4, col: 3 });
+  });
+});
+
+describe("frozen panes", () => {
+  it("load the frozen rows and columns however far the sheet is scrolled", () => {
+    const vp = { width: 800, height: 600, scrollX: 5000, scrollY: 9000, freezeRows: 6, freezeCols: 4 };
+    const v = { firstRow: 400, lastRow: 430, firstCol: 70, lastCol: 80 };
+    expect(rangeToLoad(v, vp)).toEqual({ firstRow: 1, lastRow: 430, firstCol: 1, lastCol: 80 });
+    expect(rangeToLoad(v, { ...vp, freezeRows: 0, freezeCols: 0 })).toEqual(v);
   });
 });

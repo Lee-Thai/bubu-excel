@@ -10,7 +10,7 @@ import { drawGrid, rangeRect, visibleRange, type Viewport } from "./draw";
 import { AxisSizes } from "./geometry";
 import { MergedCells } from "./merged";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
-import { frozenPx, vpForCell } from "./panes";
+import { frozenPx, rangeToLoad, vpForCell } from "./panes";
 
 /** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
 const MAX_SCROLL_PX = 10_000_000;
@@ -211,7 +211,8 @@ export class GridController {
 
   /** Loads the cells around the visible area if the cache does not have them. */
   private ensureData(sheet: number, version: number) {
-    const v = visibleRange(this.vp, this.cols, this.rows);
+    // Frozen rows/columns are on screen too, however far the rest is scrolled.
+    const v = rangeToLoad(visibleRange(this.vp, this.cols, this.rows), this.vp);
     if (this.cache.covers(v, version, sheet)) return;
     const region = {
       firstRow: Math.max(1, v.firstRow - FETCH_MARGIN_ROWS),

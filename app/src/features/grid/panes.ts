@@ -83,3 +83,14 @@ export function vpForCell(vp: Viewport, row: number, col: number): Viewport {
     scrollY: row <= vp.freezeRows ? 0 : vp.scrollY,
   };
 }
+
+/** Cells to load for drawing: the scrolled area plus the frozen rows/columns, which stay
+ *  on screen however far the sheet is scrolled. */
+export function rangeToLoad(v: VisibleRange, vp: Viewport): VisibleRange {
+  return {
+    firstRow: vp.freezeRows > 0 ? 1 : v.firstRow,
+    lastRow: Math.max(v.lastRow, vp.freezeRows),
+    firstCol: vp.freezeCols > 0 ? 1 : v.firstCol,
+    lastCol: Math.max(v.lastCol, vp.freezeCols),
+  };
+}
