@@ -9,8 +9,8 @@ import type { GridController } from "./controller";
 import { excelWidth, EXCEL_PAD, lineHeight, ptToPx, wrapLines } from "./textFit";
 import { readTheme } from "./theme";
 
-/** Most rows fitted after one edit or formatting change. */
-const MAX_FIT_ROWS = 500;
+/** Most rows fitted by one double-click on a row edge (every row is measured, empty or not). */
+const MAX_FORCED_ROWS = 100_000;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function measurer(): CanvasRenderingContext2D {
@@ -66,9 +66,8 @@ export async function autoFitColumns(ctl: GridController, first: number, last: n
   }
 }
 
-/** Height that fits every cell of the row (at least one line of the default font). */
-async function neededHeight(ctl: GridController, sheet: number, row: number): Promise<number> {
-  const cells = await cellsOf(sheet, { firstRow: row, lastRow: row, firstCol: 1, lastCol: MAX_COLS });
+/** Height of one row's cells (at least one line of the default font). */
+function rowHeight(ctl: GridController, cells: CachedCell[]): number {
   let h = lineHeight(ptToPx(11));
   for (const c of cells) {
     const m = ctl.merged.at(c.row, c.col);
@@ -81,38 +80,53 @@ async function neededHeight(ctl: GridController, sheet: number, row: number): Pr
 
 /** Double-click on a row edge: fit the rows to their content (they keep fitting afterwards). */
 export async function autoFitRows(ctl: GridController, first: number, last: number) {
-  await fitRows(ctl, first, last, true);
+  await fitRows(ctl, first, Math.min(last, first + MAX_FORCED_ROWS - 1), true);
 }
 
-/** After an edit or formatting change: rows the user did not size grow to fit wrapped text. */
 /**
- * `sizedToo`: also grow rows whose height was set by hand or in the file. Used when the
- * user turns wrapping on, so the wrapped text shows at once instead of being cut off.
+ * After an edit or formatting change: rows grow to fit wrapped text. Rows the user (or the
+ * file) sized are left alone unless `sizedToo` is set, which turning wrap on does so the
+ * wrapped text shows at once instead of being cut off.
  */
 export async function refitRows(ctl: GridController, first: number, last: number, sizedToo = false) {
-  await fitRows(ctl, first, Math.min(last, first + MAX_FIT_ROWS - 1), false, sizedToo);
+  await fitRows(ctl, first, last, false, sizedToo);
 }
 
 async function fitRows(ctl: GridController, first: number, last: number, force: boolean, sizedToo = false) {
   const st = useWorkbook.getState();
   const sheet = st.sheet;
-  let changed = false;
   try {
-    for (let row = first; row <= last; row++) {
+    // One read for the whole block: only cells with content come back, so rows not loaded
+    // on screen yet (or far below) are fitted too, and empty rows cost nothing.
+    const byRow = new Map<number, CachedCell[]>();
+    for (const c of await cellsOf(sheet, { firstRow: first, lastRow: last, firstCol: 1, lastCol: MAX_COLS })) {
+      const list = byRow.get(c.row);
+      if (list) list.push(c);
+      else byRow.set(c.row, [c]);
+    }
+    const rows = force ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : [...byRow.keys()].sort((a, b) => a - b);
+    const changed: [number, number][] = [];
+    for (const row of rows) {
       if (!force && ((!sizedToo && ctl.customRows.has(row)) || ctl.rows.size(row) === 0)) continue;
-      const px = await neededHeight(ctl, sheet, row);
+      const px = rowHeight(ctl, byRow.get(row) ?? []);
       // Only grow automatically: the grid font differs from Excel's, so shrinking could undo Excel's own fit.
       if (!force && px <= ctl.rows.size(row)) continue;
+      if (force && px === ctl.rows.size(row) && !ctl.customRows.has(row)) continue;
       ctl.rows.set(row, px);
       ctl.customRows.delete(row);
-      await backend.setRowHeight(sheet, row, row, px, false);
-      changed = true;
+      changed.push([row, px]);
     }
-    if (changed) {
-      useWorkbook.setState({ dirty: true });
-      ctl.updateSpacer();
-      ctl.requestDraw();
+    if (!changed.length) return;
+    // Save runs of neighbouring rows with the same height in one call.
+    for (let i = 0; i < changed.length; ) {
+      let j = i;
+      while (j + 1 < changed.length && changed[j + 1][0] === changed[j][0] + 1 && changed[j + 1][1] === changed[i][1]) j++;
+      await backend.setRowHeight(sheet, changed[i][0], changed[j][0], changed[i][1], false);
+      i = j + 1;
     }
+    useWorkbook.setState({ dirty: true });
+    ctl.updateSpacer();
+    ctl.requestDraw();
   } catch (e) {
     st.reportError(e);
   }

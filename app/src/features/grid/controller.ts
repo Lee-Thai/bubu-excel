@@ -146,11 +146,6 @@ export class GridController {
     this.ensureData(st.sheet, st.dataVersion);
   }
 
-  /** Last row with a cached cell (bounds row fitting for whole-column selections). */
-  lastUsedRow(): number {
-    return Math.max(this.cache.region?.lastRow ?? 1, this.rows.indexAt(this.vp.scrollY + this.vp.height));
-  }
-
   /** Column widths, row heights and merged cells of the sheet, from Rust. */
   applyLayout(l: LayoutView) {
     const sizes = (runs: LayoutView["columns"]) => {
