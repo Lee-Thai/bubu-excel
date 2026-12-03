@@ -1,0 +1,97 @@
+diff --git a/src/functions/lookup_and_reference/mod.rs b/src/functions/lookup_and_reference/mod.rs
+index c3413b6..c93fefa 100644
+--- a/src/functions/lookup_and_reference/mod.rs
++++ b/src/functions/lookup_and_reference/mod.rs
+@@ -98,6 +98,27 @@ impl LookupTable {
+     }
+ }
+ 
++/// The test for an exact (unsorted) lookup of `lookup_value`: case-insensitive,
++/// with wildcards for text.
++fn exact_match(lookup_value: &CalcResult) -> Box<dyn Fn(&CalcResult) -> bool> {
++    let CalcResult::String(s) = lookup_value else {
++        let lookup_value = lookup_value.clone();
++        return Box::new(move |x| compare_values(x, &lookup_value) == 0);
++    };
++    let target = s.to_lowercase();
++    // Without wildcards no regex is needed, nor a lowercase copy of every cell.
++    if !target.contains(['*', '?', '~']) {
++        return Box::new(move |x| match x {
++            CalcResult::String(v) => v.chars().flat_map(char::to_lowercase).eq(target.chars()),
++            _ => false,
++        });
++    }
++    match from_wildcard_to_regex(&target, true) {
++        Ok(reg) => Box::new(move |x| result_matches_regex(x, &reg)),
++        Err(_) => Box::new(|_| false),
++    }
++}
++
+ /// Finds the 0-based index of `lookup_value` within `search_vector`.
+ /// When `is_sorted` is true a binary search is used (assuming ascending order)
+ /// returning the largest value smaller than or equal to the target; otherwise a
+@@ -114,18 +135,8 @@ fn lookup_index(
+             l => Some(l as usize),
+         }
+     } else {
+-        let result_matches: Box<dyn Fn(&CalcResult) -> bool> =
+-            if let CalcResult::String(s) = lookup_value {
+-                if let Ok(reg) = from_wildcard_to_regex(&s.to_lowercase(), true) {
+-                    Box::new(move |x| result_matches_regex(x, &reg))
+-                } else {
+-                    Box::new(move |_| false)
+-                }
+-            } else {
+-                let lookup_value = lookup_value.clone();
+-                Box::new(move |x| compare_values(x, &lookup_value) == 0)
+-            };
+-        search_vector.iter().position(result_matches)
++        let matches = exact_match(lookup_value);
++        search_vector.iter().position(matches)
+     }
+ }
+ 
+@@ -534,9 +545,18 @@ impl<'a> Model<'a> {
+                 message: "Invalid reference".to_string(),
+             };
+         }
+-        // We look for `lookup_value` in the first row of the table
+-        let search_vector = table.first_row(self, cell);
+-        match lookup_index(&lookup_value, &search_vector, is_sorted) {
++        // We look for `lookup_value` in the first row of the table. An exact
++        // search reads it only up to the first match.
++        let found = if is_sorted {
++            let search_vector = table.first_row(self, cell);
++            lookup_index(&lookup_value, &search_vector, true)
++        } else {
++            let matches = exact_match(&lookup_value);
++            (0..table.columns())
++                .find(|&column| matches(&table.get(self, 0, column, cell)))
++                .map(|column| column as usize)
++        };
++        match found {
+             Some(column) => table.get(self, row_index - 1, column as i32, cell),
+             None => CalcResult::Error {
+                 error: Error::NA,
+@@ -598,9 +618,18 @@ impl<'a> Model<'a> {
+                 message: "Invalid reference".to_string(),
+             };
+         }
+-        // We look for `lookup_value` in the first column of the table
+-        let search_vector = table.first_column(self, cell);
+-        match lookup_index(&lookup_value, &search_vector, is_sorted) {
++        // We look for `lookup_value` in the first column of the table. An exact
++        // search reads it only down to the first match.
++        let found = if is_sorted {
++            let search_vector = table.first_column(self, cell);
++            lookup_index(&lookup_value, &search_vector, true)
++        } else {
++            let matches = exact_match(&lookup_value);
++            (0..table.rows())
++                .find(|&row| matches(&table.get(self, row, 0, cell)))
++                .map(|row| row as usize)
++        };
++        match found {
+             Some(row) => table.get(self, row as i32, column_index - 1, cell),
+             None => CalcResult::Error {
+                 error: Error::NA,
