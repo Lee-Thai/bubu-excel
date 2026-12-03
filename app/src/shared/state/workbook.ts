@@ -1,7 +1,7 @@
 // UI state shared by the grid, formula bar, sheet tabs and status bar.
 import { create } from "zustand";
 import { backend } from "../api/backend";
-import type { RecalcDone, SheetInfo } from "../api/types";
+import type { RecalcDone, SavedView, SheetInfo } from "../api/types";
 import { single, type Pos, type Selection } from "./selection";
 
 /** type: started by typing (arrow keys commit and move);
@@ -18,7 +18,7 @@ interface WorkbookState {
   /** Name of the open file, null for a new workbook. */
   fileName: string | null;
   /** Work in progress shown in the status bar (opening a file, background recalculation). */
-  busy: "opening" | "recalculating" | null;
+  busy: "opening" | "recalculating" | "saving" | null;
   /** Result of the self-check against Excel for the most recently opened file. */
   check: RecalcDone | null;
   /** Bumped when the grid must scroll to the active cell (e.g. clicking a mismatching cell). */
@@ -29,6 +29,10 @@ interface WorkbookState {
   editing: Editing | null;
   /** Bumped whenever data changes so the grid, formula bar and status bar reload. */
   dataVersion: number;
+  /** Bumped when column widths, row heights or merged cells change (the grid reloads the layout). */
+  layoutVersion: number;
+  /** Changed since the last open or save. */
+  dirty: boolean;
   error: string | null;
 
   loadSheets(): Promise<void>;
@@ -46,7 +50,30 @@ interface WorkbookState {
   /** Commits the cell being edited, then moves to selection `next` (if any). */
   commitEdit(next: Selection | null): Promise<void>;
   dataChanged(): void;
+  layoutChanged(): void;
+  /** Save (⌘S): over the open file, or Save As for a new workbook. */
+  saveFile(): Promise<void>;
+  /** Save As (⇧⌘S). */
+  saveFileAs(): Promise<void>;
   reportError(e: unknown): void;
+}
+
+type Get = () => WorkbookState;
+type Set = (partial: Partial<WorkbookState>) => void;
+
+async function save(get: Get, set: Set, run: () => Promise<SavedView | null>) {
+  if (get().busy === "saving") return;
+  if (get().editing) await get().commitEdit(null);
+  const before = get().busy;
+  set({ busy: "saving" });
+  try {
+    const saved = await run();
+    if (saved) set({ fileName: saved.fileName, dirty: false });
+  } catch (e) {
+    get().reportError(e);
+  } finally {
+    set({ busy: get().busy === "saving" ? (before === "recalculating" ? before : null) : get().busy });
+  }
 }
 
 /** The first visible sheet (0 if every sheet is hidden). */
@@ -64,6 +91,8 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
   selection: single({ row: 1, col: 1 }),
   editing: null,
   dataVersion: 0,
+  layoutVersion: 0,
+  dirty: false,
   error: null,
 
   async loadSheets() {
@@ -84,16 +113,21 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
         return;
       }
       const sheets = await backend.sheetList();
+      // A small file can finish its background recalculation before we get here:
+      // recalculated() then already cleared "opening", so keep its result.
+      const recalcDone = get().busy !== "opening";
       set({
         fileName: opened.fileName,
         sheets,
         sheet: firstVisibleSheet(sheets),
         selection: single({ row: 1, col: 1 }),
         editing: null,
-        busy: "recalculating",
-        check: null,
+        busy: recalcDone ? null : "recalculating",
+        check: recalcDone ? get().check : null,
+        dirty: false,
       });
       get().dataChanged();
+      get().layoutChanged();
     } catch (e) {
       set({ busy: null });
       get().reportError(e);
@@ -134,6 +168,7 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     set({ editing: null, ...(next ? { selection: next } : {}) });
     try {
       await backend.setCell(sheet, editing.row, editing.col, editing.text.normalize("NFC"));
+      set({ dirty: true });
       get().dataChanged();
     } catch (e) {
       get().reportError(e);
@@ -141,6 +176,15 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
   },
   dataChanged() {
     set({ dataVersion: get().dataVersion + 1 });
+  },
+  layoutChanged() {
+    set({ layoutVersion: get().layoutVersion + 1 });
+  },
+  async saveFile() {
+    await save(get, set, () => backend.saveWorkbook());
+  },
+  async saveFileAs() {
+    await save(get, set, () => backend.saveWorkbookAs());
   },
   reportError(e) {
     // The error dialog comes in Sprint 5; log to the console for now.

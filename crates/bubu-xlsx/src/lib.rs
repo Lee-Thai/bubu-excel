@@ -1,11 +1,15 @@
-//! bubu-xlsx: see docs/architecture.md. Sprint 0 only sets up the skeleton.
-use bubu_engine as _;
+//! bubu-xlsx: xlsx package helpers. Reading and writing cell data goes through
+//! bubu-engine (IronCalc); this crate saves the package safely, puts back the
+//! worksheet settings IronCalc drops, and inspects packages to check what a
+//! save kept (see docs/decisions/0008).
 use bubu_model as _;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_builds() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "bubu-xlsx");
-    }
-}
+mod defaults;
+mod features;
+mod restore;
+mod save;
+
+pub use defaults::{sheet_defaults, SheetDefaults};
+pub use features::{package_features, FeatureCounts};
+pub use restore::restore_dropped;
+pub use save::{save_workbook, SaveReport};

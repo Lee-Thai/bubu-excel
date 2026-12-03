@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use bubu_engine::{Engine, Mismatch};
 use bubu_model::CellValue;
+use bubu_xlsx::SheetDefaults;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -89,18 +90,36 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
     };
-    let loaded = {
+    let (loaded, defaults) = {
         let path = path.clone();
-        tauri::async_runtime::spawn_blocking(move || Engine::open_xlsx(&path))
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?
+        tauri::async_runtime::spawn_blocking(move || {
+            let engine = Engine::open_xlsx(&path).map_err(|e| e.to_string())?;
+            let defaults = sheet_defaults(&engine, &path);
+            Ok::<_, String>((engine, defaults))
+        })
+        .await
+        .map_err(|e| e.to_string())??
     };
     let generation = install(&state, loaded, &path)?;
+    *state.defaults.lock().map_err(|_| "engine đang lỗi".to_string())? = defaults;
+    state.set_dirty(false);
     recalc_in_background(app, path.clone(), generation);
     Ok(Some(OpenedView {
         file_name: file_name(&path),
     }))
+}
+
+/// Default column width/row height of each sheet, read from the file (IronCalc does not keep them).
+fn sheet_defaults(engine: &Engine, path: &Path) -> Vec<SheetDefaults> {
+    let found = std::fs::read(path)
+        .ok()
+        .and_then(|b| bubu_xlsx::sheet_defaults(&b).ok())
+        .unwrap_or_default();
+    engine
+        .sheet_names()
+        .iter()
+        .map(|n| found.get(n).copied().unwrap_or_default())
+        .collect()
 }
 
 fn install(state: &AppState, engine: Engine, path: &Path) -> Result<u64, String> {

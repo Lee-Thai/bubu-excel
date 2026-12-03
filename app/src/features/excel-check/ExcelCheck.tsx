@@ -6,6 +6,7 @@ import { a1 } from "../../shared/address";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import "./ExcelCheck.css";
+import { pressClick } from "../../shared/ui/pressClick";
 
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 10 });
 
@@ -42,7 +43,7 @@ export function ExcelCheck() {
   };
 
   return (
-    <div className="excel-check" ref={ref} onMouseDown={(e) => e.preventDefault()}>
+    <div className="excel-check" ref={ref} {...pressClick}>
       <button type="button" className="excel-check-badge" tabIndex={-1} onClick={() => setOpen(!open)}>
         ⚠ {vi.excelCheck.mismatches(check.total)}
       </button>
@@ -61,7 +62,7 @@ export function ExcelCheck() {
               </thead>
               <tbody>
                 {check.mismatches.map((m) => (
-                  <tr key={`${m.sheet}:${m.row}:${m.col}`} onClick={() => goToCell(m.sheet, m.row, m.col)}>
+                  <tr key={`${m.sheet}:${m.row}:${m.col}`} data-press onClick={() => goToCell(m.sheet, m.row, m.col)}>
                     <td>{label(m)}</td>
                     <td className={m.excel.kind === "number" ? "num" : ""}>{show(m.excel)}</td>
                     <td className={m.engine.kind === "number" ? "num" : ""}>{show(m.engine)}</td>

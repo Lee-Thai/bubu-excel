@@ -10,23 +10,40 @@ import { FormulaBar } from "./features/formula-bar/FormulaBar";
 import { Grid } from "./features/grid/Grid";
 import { SheetTabs } from "./features/sheet-tabs/SheetTabs";
 import { StatusBar } from "./features/status-bar/StatusBar";
+import { FormatDialog } from "./features/format/FormatDialog";
+import { useFormatDialog } from "./features/format/dialogState";
+import { toggle } from "./features/format/actions";
 import "./App.css";
 
 export default function App() {
   const loadSheets = useWorkbook((s) => s.loadSheets);
   const fileName = useWorkbook((s) => s.fileName);
+  const dirty = useWorkbook((s) => s.dirty);
   useEffect(() => {
     void loadSheets();
   }, [loadSheets]);
 
-  // ⌘O / Ctrl+O: open a file. Caught in the capture phase so the grid does not handle the key.
+  // App shortcuts (open, save, formatting). Caught in the capture phase so the grid does not handle the key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = isMac ? e.metaKey : e.ctrlKey;
-      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "o") {
+      if (!mod || e.altKey) return;
+      const st = useWorkbook.getState();
+      const k = e.key.toLowerCase();
+      const dialogOpen = useFormatDialog.getState().open;
+      const run: Record<string, (() => void) | undefined> = {
+        o: e.shiftKey ? undefined : () => void st.openFile(),
+        s: () => void (e.shiftKey ? st.saveFileAs() : st.saveFile()),
+        "1": e.shiftKey || dialogOpen ? undefined : () => useFormatDialog.getState().show(),
+        b: e.shiftKey || dialogOpen ? undefined : () => void toggle("bold"),
+        i: e.shiftKey || dialogOpen ? undefined : () => void toggle("italic"),
+        u: e.shiftKey || dialogOpen ? undefined : () => void toggle("underline"),
+      };
+      const action = run[k] ?? (e.code === "Digit1" ? run["1"] : undefined);
+      if (action) {
         e.preventDefault();
         e.stopPropagation();
-        void useWorkbook.getState().openFile();
+        action();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -41,13 +58,14 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar fileName={fileName ?? vi.untitled} />
+      <TitleBar fileName={`${dirty ? "• " : ""}${fileName ?? vi.untitled}`} />
       <MenuBar />
       <Toolbar />
       <FormulaBar />
       <Grid />
       <SheetTabs />
       <StatusBar />
+      <FormatDialog />
     </div>
   );
 }

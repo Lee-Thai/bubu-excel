@@ -16,6 +16,7 @@ mod inspect;
 mod libreoffice;
 mod recalc;
 mod report;
+mod roundtrip;
 mod tempdir;
 
 use std::path::PathBuf;
@@ -35,6 +36,8 @@ const USAGE: &str = "Cách dùng:
       Mở bằng engine và bằng LibreOffice (tính lại), so từng ô.
   bubu-cli recalc <file.xlsx> [--limit N]
       Sửa thử vài ô số, đo tính lại tăng dần và so với tính lại toàn bộ.
+  bubu-cli roundtrip <file.xlsx> [--limit N]
+      Lưu bằng engine rồi mở lại; so giá trị, công thức, định dạng, bố cục, thành phần xlsx.
 
   --show-values  in tên sheet và giá trị ô (mặc định ẩn để bảo mật)
   --limit N      số ô lệch tối đa được liệt kê (mặc định 30)
@@ -88,6 +91,7 @@ fn main() -> ExitCode {
         "inspect" => inspect::run(&opts),
         "compare" => libreoffice::run_compare(&opts),
         "recalc" => recalc::run(&opts),
+        "roundtrip" => roundtrip::run(&opts),
         other => Err(format!("lệnh lạ: {other}\n\n{USAGE}")),
     };
     match result {

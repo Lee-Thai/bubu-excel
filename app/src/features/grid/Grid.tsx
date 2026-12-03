@@ -5,6 +5,7 @@ import { useWorkbook } from "../../shared/state/workbook";
 import { CellEditor } from "./CellEditor";
 import { GridController } from "./controller";
 import { attachMouse } from "./mouse";
+import { registerGridController } from "./registry";
 import "./Grid.css";
 
 export function Grid() {
@@ -15,9 +16,22 @@ export function Grid() {
     const wrap = wrapRef.current!;
     const focusEditor = () => ctl.editor?.focus({ preventScroll: true });
     registerGridFocus(focusEditor);
+    registerGridController(ctl);
     ctl.updateSpacer();
     const ro = new ResizeObserver(() => ctl.resize(wrap.clientWidth, wrap.clientHeight));
     ro.observe(wrap);
+    // Moving the window to a display with another pixel ratio does not resize it: watch the ratio too.
+    let dprQuery: MediaQueryList | null = null;
+    const onDpr = () => {
+      ctl.resize(wrap.clientWidth, wrap.clientHeight);
+      watchDpr();
+    };
+    const watchDpr = () => {
+      dprQuery?.removeEventListener("change", onDpr);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      dprQuery.addEventListener("change", onDpr);
+    };
+    watchDpr();
     const detach = attachMouse(ctl, focusEditor);
     const unsub = useWorkbook.subscribe((st, prev) => {
       if (st.revealVersion !== prev.revealVersion) ctl.ensureVisible(st.selection.active);
@@ -40,6 +54,8 @@ export function Grid() {
     }
     return () => {
       ro.disconnect();
+      dprQuery?.removeEventListener("change", onDpr);
+      registerGridController(null);
       detach();
       unsub();
     };

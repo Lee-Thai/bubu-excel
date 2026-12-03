@@ -6,7 +6,9 @@ import { vi } from "../../shared/i18n/vi";
 import { selectAll, selectionRange, type Selection } from "../../shared/state/selection";
 import { useWorkbook } from "../../shared/state/workbook";
 import type { GridController } from "./controller";
+import { refitRows } from "./autofit";
 import { navigate } from "./keys";
+import { snapMove } from "./merged";
 import { isMac } from "../../shared/platform";
 
 
@@ -18,7 +20,8 @@ export function CellEditor({ ctl }: Props) {
   const editing = useWorkbook((s) => s.editing);
   const composing = useRef(false);
 
-  const moveTo = (next: Selection) => {
+  const moveTo = (raw: Selection) => {
+    const next = snapMove(ctl.merged, useWorkbook.getState().selection, raw);
     useWorkbook.getState().setSelection(next);
     ctl.ensureVisible(next.focus.row !== next.active.row || next.focus.col !== next.active.col ? next.focus : next.active);
   };
@@ -37,8 +40,13 @@ export function CellEditor({ ctl }: Props) {
         st.cancelEdit();
       } else if (e.key === "Enter" || e.key === "Tab" || (arrow && st.editing.source === "type")) {
         e.preventDefault();
-        const next = navigate(st.selection, { ...k, mod: false }, ctl.pageRows());
-        void st.commitEdit(next).then(() => next && ctl.ensureVisible(next.active));
+        const raw = navigate(st.selection, { ...k, mod: false }, ctl.pageRows());
+        const next = raw && snapMove(ctl.merged, st.selection, raw);
+        const row = st.editing.row;
+        void st.commitEdit(next).then(() => {
+          if (next) ctl.ensureVisible(next.active);
+          void refitRows(ctl, row, row);
+        });
       }
       return;
     }

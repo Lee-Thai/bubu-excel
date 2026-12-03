@@ -4,9 +4,11 @@ import { MAX_COLS, MAX_ROWS } from "../../shared/address";
 import { backend } from "../../shared/api/backend";
 import { useWorkbook } from "../../shared/state/workbook";
 import type { Pos } from "../../shared/state/selection";
+import type { LayoutView } from "../../shared/api/types";
 import { CellCache } from "./cellCache";
-import { cellRect, drawGrid, visibleRange, type Viewport } from "./draw";
+import { drawGrid, rangeRect, visibleRange, type Viewport } from "./draw";
 import { AxisSizes } from "./geometry";
+import { MergedCells } from "./merged";
 import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from "./theme";
 
 /** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
@@ -16,8 +18,12 @@ const FETCH_MARGIN_COLS = 12;
 
 export class GridController {
   vp: Viewport = { width: 0, height: 0, scrollX: 0, scrollY: 0 };
-  cols = new AxisSizes(MAX_COLS, 112, [[1, 280]]);
-  rows = new AxisSizes(MAX_ROWS, 26);
+  /** Excel's defaults: 8.43 characters (64px) and 15pt (20px). */
+  cols = new AxisSizes(MAX_COLS, 64);
+  rows = new AxisSizes(MAX_ROWS, 20);
+  /** Rows whose height the user set (they do not grow to fit wrapped text). */
+  customRows = new Set<number>();
+  merged = new MergedCells();
   cache = new CellCache();
   canvas: HTMLCanvasElement | null = null;
   scroller: HTMLDivElement | null = null;
@@ -26,6 +32,7 @@ export class GridController {
   private theme: GridTheme | null = null;
   private frame = 0;
   private fetchKey = "";
+  private layoutKey = "";
 
   get scaleX() {
     return Math.max(1, (ROW_HEADER_W + this.cols.total()) / MAX_SCROLL_PX);
@@ -41,12 +48,15 @@ export class GridController {
     this.spacer.style.height = `${(COL_HEADER_H + this.rows.total()) / this.scaleY}px`;
   }
 
+  /** Device pixel ratio the canvas backing store was last sized for. */
+  private dpr = 1;
+
   resize(width: number, height: number) {
     this.vp.width = width;
     this.vp.height = height;
     const c = this.canvas;
     if (c) {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = (this.dpr = window.devicePixelRatio || 1);
       c.width = Math.round(width * dpr);
       c.height = Math.round(height * dpr);
       c.style.width = `${width}px`;
@@ -117,8 +127,8 @@ export class GridController {
     const ctx = this.canvas?.getContext("2d");
     if (!ctx || this.vp.width === 0) return;
     this.theme ??= readTheme();
-    const dpr = window.devicePixelRatio || 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Use the ratio the backing store was sized with; a display change re-sizes it (Grid.tsx).
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const st = useWorkbook.getState();
     drawGrid({
       ctx,
@@ -126,12 +136,42 @@ export class GridController {
       cols: this.cols,
       rows: this.rows,
       cache: this.cache,
+      merged: this.merged,
       sel: st.selection,
       editing: st.editing,
       theme: this.theme,
     });
     this.positionEditor(ctx);
+    this.ensureLayout(st.sheet, st.layoutVersion);
     this.ensureData(st.sheet, st.dataVersion);
+  }
+
+  /** Column widths, row heights and merged cells of the sheet, from Rust. */
+  applyLayout(l: LayoutView) {
+    const sizes = (runs: LayoutView["columns"]) => {
+      const out: [number, number][] = [];
+      for (const a of runs) for (let i = a.first; i <= Math.min(a.last, a.first + 20_000); i++) out.push([i, a.size]);
+      return out;
+    };
+    this.cols = new AxisSizes(MAX_COLS, l.defaultColWidth, sizes(l.columns));
+    this.rows = new AxisSizes(MAX_ROWS, l.defaultRowHeight, sizes(l.rows));
+    this.customRows = new Set(l.rows.filter((r) => r.custom).map((r) => r.first));
+    this.merged = new MergedCells(l.merged);
+    this.updateSpacer();
+    this.setScroll(this.vp.scrollX, this.vp.scrollY);
+  }
+
+  private ensureLayout(sheet: number, version: number) {
+    const key = `${sheet}:${version}`;
+    if (key === this.layoutKey) return;
+    this.layoutKey = key;
+    backend
+      .sheetLayout(sheet)
+      .then((l) => {
+        if (this.layoutKey !== key) return;
+        this.applyLayout(l);
+      })
+      .catch((e) => useWorkbook.getState().reportError(e));
   }
 
   /** Places the input over the active (or edited) cell, widening it to fit the text while editing. */
@@ -140,7 +180,8 @@ export class GridController {
     if (!el) return;
     const st = useWorkbook.getState();
     const p = st.editing ?? st.selection.active;
-    const r = cellRect(p.row, p.col, this.vp, this.cols, this.rows);
+    const area = this.merged.at(p.row, p.col) ?? { firstRow: p.row, lastRow: p.row, firstCol: p.col, lastCol: p.col };
+    const r = rangeRect(area, this.vp, this.cols, this.rows);
     let w = r.w;
     if (st.editing) {
       const textW = ctx.measureText(st.editing.text).width + CELL_PAD * 2 + 6;
@@ -167,9 +208,9 @@ export class GridController {
     this.fetchKey = key;
     backend
       .getRange(sheet, region)
-      .then((cells) => {
+      .then((data) => {
         if (this.fetchKey !== key) return;
-        this.cache.replace(region, cells, version, sheet);
+        this.cache.replace(region, data, version, sheet);
         this.fetchKey = "";
         this.requestDraw();
       })

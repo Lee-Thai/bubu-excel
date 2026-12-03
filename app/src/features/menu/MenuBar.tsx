@@ -1,15 +1,43 @@
-// Vietnamese menu. Sprint 2 adds File > Open…; the other items get features in later sprints.
+// Vietnamese menu. File: Open, Save, Save As; Format: Format Cells, merge commands. Other menus get items in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import { isMac } from "../../shared/platform";
+import { mergeSelection, unmergeSelection } from "../format/actions";
+import { useFormatDialog } from "../format/dialogState";
 import "./MenuBar.css";
+import { pressClick } from "../../shared/ui/pressClick";
 
-const FILE_MENU = vi.menu[0];
+interface Entry {
+  label: string;
+  shortcut?: string;
+  run(): void;
+}
+
+const key = (k: string, shift = false) => (isMac ? `${shift ? "⇧" : ""}⌘${k}` : `Ctrl+${shift ? "Shift+" : ""}${k}`);
+
+function entries(menu: string): Entry[] | null {
+  const st = () => useWorkbook.getState();
+  if (menu === vi.menu[0]) {
+    return [
+      { label: vi.fileMenu.open, shortcut: key("O"), run: () => void st().openFile() },
+      { label: vi.fileMenu.save, shortcut: key("S"), run: () => void st().saveFile() },
+      { label: vi.fileMenu.saveAs, shortcut: key("S", true), run: () => void st().saveFileAs() },
+    ];
+  }
+  if (menu === vi.menu[4]) {
+    const f = vi.formatMenu;
+    return [
+      { label: f.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() },
+      { label: f.merge, run: () => void mergeSelection("center") },
+      { label: f.unmerge, run: () => void unmergeSelection() },
+    ];
+  }
+  return null;
+}
 
 export function MenuBar() {
   const [open, setOpen] = useState<string | null>(null);
-  const openFile = useWorkbook((s) => s.openFile);
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -27,34 +55,42 @@ export function MenuBar() {
   }, [open]);
 
   return (
-    <nav className="menu-bar" ref={ref} onMouseDown={(e) => e.preventDefault()}>
-      {vi.menu.map((item) => (
-        <div key={item} className="menu-root">
-          <span
-            className={open === item ? "menu-item open" : "menu-item"}
-            onClick={() => setOpen(open === item || item !== FILE_MENU ? null : item)}
-          >
-            {item}
-          </span>
-          {open === item && item === FILE_MENU && (
-            <div className="menu-dropdown" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                className="menu-entry"
-                tabIndex={-1}
-                onClick={() => {
-                  setOpen(null);
-                  void openFile();
-                }}
-              >
-                <span>{vi.fileMenu.open}</span>
-                <span className="menu-shortcut">{isMac ? "⌘O" : "Ctrl+O"}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
+    <nav className="menu-bar" ref={ref} {...pressClick}>
+      {vi.menu.map((item) => {
+        const items = entries(item);
+        return (
+          <div key={item} className="menu-root">
+            <span
+              className={open === item ? "menu-item open" : "menu-item"}
+              data-press
+              onClick={() => setOpen(open === item || !items ? null : item)}
+              onMouseEnter={() => open && items && setOpen(item)}
+            >
+              {item}
+            </span>
+            {open === item && items && (
+              <div className="menu-dropdown" role="menu">
+                {items.map((e) => (
+                  <button
+                    key={e.label}
+                    type="button"
+                    role="menuitem"
+                    className="menu-entry"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setOpen(null);
+                      e.run();
+                    }}
+                  >
+                    <span>{e.label}</span>
+                    {e.shortcut && <span className="menu-shortcut">{e.shortcut}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
