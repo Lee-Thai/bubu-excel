@@ -245,15 +245,41 @@ impl Engine {
         Ok(false)
     }
 
+    /// The first cell of `range` holding something, by row.
+    fn first_filled(&self, range: &CellRange) -> Result<Option<CellAddr>> {
+        for addr in self.cells_in(range)? {
+            if !self.is_blank(addr.sheet, addr.row, addr.col)? {
+                return Ok(Some(addr));
+            }
+        }
+        Ok(None)
+    }
+
     /// Rows a sort or filter started from `selection` acts on, and whether the first is a
-    /// header: the selection itself when it spans several cells; otherwise the AutoFilter
+    /// header: the selection itself when it spans several columns; otherwise the AutoFilter
     /// when the cell is inside it, else the region around the cell (header guessed).
     pub fn data_region(&self, selection: &CellRange) -> Result<(CellRange, bool)> {
         let single = selection.first_row == selection.last_row && selection.first_col == selection.last_col;
-        if !single {
+        let one_col = selection.first_col == selection.last_col;
+        if !single && !one_col {
             return Ok((*selection, false));
         }
-        let at = CellAddr::new(selection.sheet, selection.first_row, selection.first_col);
+        // A column (or part of one) is sorted with the rest of its table, as Excel
+        // does by default: start from its first filled cell.
+        let at = if single {
+            CellAddr::new(selection.sheet, selection.first_row, selection.first_col)
+        } else {
+            let Some(at) = self.first_filled(selection)? else {
+                return Ok((*selection, false));
+            };
+            if let Some(f) = self.auto_filter_extent(at.sheet)? {
+                let rows = selection.first_row.max(f.first_row)..=selection.last_row.min(f.last_row);
+                if (f.first_col..=f.last_col).contains(&at.col) && !rows.is_empty() {
+                    return Ok((f, true));
+                }
+            }
+            at
+        };
         if let Some(f) = self.auto_filter_extent(at.sheet)? {
             if (f.first_row..=f.last_row).contains(&at.row) && (f.first_col..=f.last_col).contains(&at.col) {
                 return Ok((f, true));

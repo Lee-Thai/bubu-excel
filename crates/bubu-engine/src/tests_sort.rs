@@ -199,3 +199,26 @@ fn sorting_a_filtered_range_filters_the_moved_rows_again() {
     assert_eq!(hidden_rows(&e), [3]);
     assert_eq!(names(&e)[1], "An");
 }
+
+#[test]
+fn a_selected_column_sorts_its_whole_table() {
+    // Title merged over the table, a blank row, then the ledger's header and rows.
+    let mut e = ledger();
+    e.insert(0, Axis::Rows, 1, 2).unwrap();
+    e.set_input(a(1, 1), "Sổ chi tiêu").unwrap();
+    e.merge_cells(&CellRange::new(0, 1, 1, 1, 3), true).unwrap();
+    e.recalculate_changed();
+    // Whole column B, then part of it: rows move together, header and title stay.
+    e.sort_selection(&CellRange::new(0, 1, 2, 1_048_576, 2), 2, false)
+        .unwrap();
+    e.recalculate_changed();
+    let got: Vec<String> = (4..=8).map(|r| text(&e, r, 1)).collect();
+    assert_eq!(got, ["An", "Bình", "Đức", "ăn uống", "Ân"]);
+    assert_eq!(text(&e, 3, 2), "Số tiền");
+    assert_eq!(text(&e, 1, 1), "Sổ chi tiêu");
+    assert_eq!(text(&e, 4, 3), "200");
+    e.sort_selection(&CellRange::new(0, 5, 2, 6, 2), 2, true).unwrap();
+    // The total row below the table is part of its region, as in Excel.
+    let got: Vec<String> = (4..=9).map(|r| text(&e, r, 1)).collect();
+    assert_eq!(got, ["", "Ân", "ăn uống", "Đức", "Bình", "An"]);
+}
