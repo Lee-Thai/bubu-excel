@@ -116,6 +116,8 @@ export interface RangeArg {
 
 export interface SheetInfo {
   index: number;
+  /** Stays the same when the sheet is renamed or moved. */
+  id: number;
   name: string;
   /** Sheet hidden in the xlsx file: no tab is shown. */
   hidden: boolean;

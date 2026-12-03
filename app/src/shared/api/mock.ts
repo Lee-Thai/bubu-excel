@@ -19,8 +19,8 @@ export function createMockBackend(): Backend {
     filter: null as DataBook["filter"],
   });
   type Book = ReturnType<typeof fresh>;
-  type Sheet = { name: string; hidden: boolean; color: string | null; book: Book };
-  let wb: { sheets: Sheet[] } = { sheets: [{ name: "Sheet1", hidden: false, color: null, book: fresh() }] };
+  type Sheet = { id: number; name: string; hidden: boolean; color: string | null; book: Book };
+  let wb: { sheets: Sheet[] } = { sheets: [{ id: 1, name: "Sheet1", hidden: false, color: null, book: fresh() }] };
   let book: Book = wb.sheets[0].book;
   let { cells, styles, colWidths, rowHeights } = book;
   const undoStack: (typeof wb)[] = [];
@@ -53,7 +53,7 @@ export function createMockBackend(): Backend {
 
   return {
     async sheetList(): Promise<SheetInfo[]> {
-      return wb.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, color: s.color }));
+      return wb.sheets.map((s, index) => ({ index, id: s.id, name: s.name, hidden: s.hidden, color: s.color }));
     },
     async openWorkbook() {
       // A plain browser cannot open local files; only the Tauri app can.
@@ -312,7 +312,7 @@ export function createMockBackend(): Backend {
       record();
       let n = 1;
       while (wb.sheets.some((s) => s.name.toLowerCase() === `sheet${n}`)) n++;
-      wb.sheets.splice(after + 1, 0, { name: `Sheet${n}`, hidden: false, color: null, book: fresh() });
+      wb.sheets.splice(after + 1, 0, { id: Math.max(...wb.sheets.map((s) => s.id)) + 1, name: `Sheet${n}`, hidden: false, color: null, book: fresh() });
       return after + 1;
     },
     async sheetReferences() {

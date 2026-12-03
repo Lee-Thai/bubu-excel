@@ -25,6 +25,8 @@ interface WorkbookState {
   revealVersion: number;
   sheet: number;
   sheets: SheetInfo[];
+  /** Bumped when another file is opened (sheet ids start over). */
+  book: number;
   selection: Selection;
   editing: Editing | null;
   /** Bumped whenever data changes so the grid, formula bar and status bar reload. */
@@ -123,6 +125,7 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
   revealVersion: 0,
   sheet: 0,
   sheets: [],
+  book: 0,
   selection: single({ row: 1, col: 1 }),
   editing: null,
   dataVersion: 0,
@@ -157,6 +160,7 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
       set({
         fileName: opened.fileName,
         sheets,
+        book: get().book + 1,
         sheet: firstVisibleSheet(sheets),
         selection: single({ row: 1, col: 1 }),
         editing: null,

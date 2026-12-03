@@ -14,6 +14,8 @@ pub type CmdResult<T> = Result<T, String>;
 #[derive(Serialize)]
 pub struct SheetInfo {
     pub index: u32,
+    /// Stays the same when the sheet is renamed or moved.
+    pub id: u32,
     pub name: String,
     pub hidden: bool,
     /// Tab colour "#RRGGBB".
@@ -148,6 +150,7 @@ pub fn sheet_list(state: State<'_, AppState>) -> CmdResult<Vec<SheetInfo>> {
             .enumerate()
             .map(|(i, s)| SheetInfo {
                 index: i as u32,
+                id: s.id,
                 name: s.name,
                 hidden: s.hidden,
                 color: s.color,
