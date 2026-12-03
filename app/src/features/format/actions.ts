@@ -83,7 +83,7 @@ export async function toggleMerge(center = true) {
       await backend.unmergeCells(sheet, range);
     } else {
       if (range.firstRow === range.lastRow && range.firstCol === range.lastCol) return;
-      if ((await backend.mergeLosesData(sheet, range)) && !window.confirm(vi.format.mergeLosesData)) return;
+      if ((await backend.mergeLosesData(sheet, range)) && !(await backend.askConfirm(vi.format.mergeLosesData, vi.format.mergeOk, vi.format.cancel))) return;
       await backend.mergeCells(sheet, range);
       if (center) await backend.applyStyle(sheet, [range], { hAlign: "center" });
     }

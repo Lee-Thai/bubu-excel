@@ -19,6 +19,7 @@ const tauriBackend: Backend = {
   formatPreview: (value, numFmt) => invoke("format_preview", { value, numFmt }),
   saveWorkbook: () => invoke("save_workbook"),
   saveWorkbookAs: () => invoke("save_workbook_as"),
+  askConfirm: (message, ok, cancel) => invoke("ask_confirm", { message, ok, cancel }),
   getCellInput: (sheet, row, col) => invoke("get_cell_input", { sheet, row, col }),
   setCell: (sheet, row, col, input) => invoke("set_cell", { sheet, row, col, input }),
   clearRanges: (sheet, ranges) => invoke("clear_ranges", { sheet, ranges }),

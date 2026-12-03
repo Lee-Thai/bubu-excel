@@ -33,6 +33,13 @@ Trạng thái: chốt (Sprint 3).
 - Dùng formatter của IronCalc với locale "en" (1,234.50). Sprint 3 không đổi sang dấu kiểu Việt Nam, vì file Excel của công ty đang hiện theo kiểu này.
 - `*X` (lấp đầy) trong định dạng kế toán được đánh dấu bằng ký tự `\u{1}`. Lưới vẽ phần chữ trước dấu sát trái và phần sau sát phải, giống Excel.
 
+## Hỏi xác nhận
+- `window.confirm` trong webview của Tauri trên Mac không hiện gì và tự trả lời "có". Vì vậy các câu hỏi (ví dụ gộp ô sẽ mất dữ liệu) đi qua lệnh `ask_confirm`. Lệnh này hiện hộp thoại của hệ điều hành bằng tauri-plugin-dialog. Không được dùng `window.confirm`, `alert` hay `prompt` trong giao diện.
+
+## Mã định dạng số
+- Định dạng số mới nhận mã từ 164 trở lên (patch 0002, xem 0006).
+- "General" viết hoa hay thường đều được đổi về định dạng có sẵn số 0, không lưu thành định dạng tự tạo.
+
 ## Giới hạn đã biết
 - Định dạng đặt cho cả cột hoặc cả hàng (style cấp cột/hàng) chưa được vẽ trên ô trống. Ô có giá trị vẫn hiện đúng.
 - Áp định dạng cho cả cột hoặc cả hàng chỉ áp tới hết vùng đã dùng, tối đa 2 triệu ô.

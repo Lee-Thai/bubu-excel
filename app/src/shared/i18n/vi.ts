@@ -79,6 +79,7 @@ export const vi = {
   },
   format: {
     mergeLosesData: "Gộp ô chỉ giữ giá trị của ô trên cùng bên trái, các giá trị khác sẽ bị xoá. Tiếp tục?",
+    mergeOk: "Gộp ô",
     title: "Định dạng ô",
     tabs: { number: "Số", align: "Căn lề", font: "Phông chữ", border: "Viền", fill: "Tô màu" },
     categories: {

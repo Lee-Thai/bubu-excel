@@ -48,12 +48,15 @@ export class GridController {
     this.spacer.style.height = `${(COL_HEADER_H + this.rows.total()) / this.scaleY}px`;
   }
 
+  /** Device pixel ratio the canvas backing store was last sized for. */
+  private dpr = 1;
+
   resize(width: number, height: number) {
     this.vp.width = width;
     this.vp.height = height;
     const c = this.canvas;
     if (c) {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = (this.dpr = window.devicePixelRatio || 1);
       c.width = Math.round(width * dpr);
       c.height = Math.round(height * dpr);
       c.style.width = `${width}px`;
@@ -124,8 +127,8 @@ export class GridController {
     const ctx = this.canvas?.getContext("2d");
     if (!ctx || this.vp.width === 0) return;
     this.theme ??= readTheme();
-    const dpr = window.devicePixelRatio || 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Use the ratio the backing store was sized with; a display change re-sizes it (Grid.tsx).
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const st = useWorkbook.getState();
     drawGrid({
       ctx,

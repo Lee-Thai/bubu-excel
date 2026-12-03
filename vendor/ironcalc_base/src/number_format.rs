@@ -87,7 +87,9 @@ pub fn get_num_fmt(num_fmt_id: i32, num_fmts: &[NumFmt]) -> String {
 }
 
 pub fn get_new_num_fmt_index(num_fmts: &[NumFmt]) -> i32 {
-    let mut index = DEFAULT_NUM_FMTS.len() as i32;
+    // Bubu patch 0002: Excel reserves ids below 164 for built-in formats (50-81 are
+    // locale-specific ones), so a workbook-defined format must start at 164.
+    let mut index = 164;
     let mut found = true;
     while found {
         found = false;

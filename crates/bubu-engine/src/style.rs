@@ -244,7 +244,13 @@ impl Engine {
             s.alignment = (a != Alignment::default()).then_some(a);
         }
         if let Some(v) = &p.num_fmt {
-            s.num_fmt = v.clone();
+            // IronCalc knows the built-in "general" only in lower case; any other spelling
+            // would be saved as a custom format.
+            s.num_fmt = if v.eq_ignore_ascii_case("general") {
+                "general".to_string()
+            } else {
+                v.clone()
+            };
         }
         if let Some(v) = &p.border_left {
             s.border.left = border_to(v);

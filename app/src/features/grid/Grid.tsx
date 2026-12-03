@@ -20,6 +20,18 @@ export function Grid() {
     ctl.updateSpacer();
     const ro = new ResizeObserver(() => ctl.resize(wrap.clientWidth, wrap.clientHeight));
     ro.observe(wrap);
+    // Moving the window to a display with another pixel ratio does not resize it: watch the ratio too.
+    let dprQuery: MediaQueryList | null = null;
+    const onDpr = () => {
+      ctl.resize(wrap.clientWidth, wrap.clientHeight);
+      watchDpr();
+    };
+    const watchDpr = () => {
+      dprQuery?.removeEventListener("change", onDpr);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      dprQuery.addEventListener("change", onDpr);
+    };
+    watchDpr();
     const detach = attachMouse(ctl, focusEditor);
     const unsub = useWorkbook.subscribe((st, prev) => {
       if (st.revealVersion !== prev.revealVersion) ctl.ensureVisible(st.selection.active);
@@ -42,6 +54,7 @@ export function Grid() {
     }
     return () => {
       ro.disconnect();
+      dprQuery?.removeEventListener("change", onDpr);
       registerGridController(null);
       detach();
       unsub();

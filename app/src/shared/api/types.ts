@@ -169,6 +169,8 @@ export interface Backend {
   /** Saves over the open file (Save As for a new workbook); null if cancelled. */
   saveWorkbook(): Promise<SavedView | null>;
   saveWorkbookAs(): Promise<SavedView | null>;
+  /** Native OK/cancel question; true when the user picks OK. */
+  askConfirm(message: string, ok: string, cancel: string): Promise<boolean>;
   getCellInput(sheet: number, row: number, col: number): Promise<string>;
   setCell(sheet: number, row: number, col: number, input: string): Promise<void>;
   clearRanges(sheet: number, ranges: RangeArg[]): Promise<void>;

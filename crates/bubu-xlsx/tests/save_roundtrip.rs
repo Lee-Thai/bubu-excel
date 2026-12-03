@@ -168,3 +168,37 @@ fn save_without_original_and_overwrite() {
     }
     let _ = std::fs::remove_file(&fresh);
 }
+
+#[test]
+fn new_number_formats_use_custom_ids() {
+    let mut engine = Engine::new_empty().unwrap();
+    for (col, fmt) in [(1, "#,##0.000"), (2, "General"), (3, "0.0%")] {
+        let addr = CellAddr::new(0, 1, col);
+        engine.set_input(addr, "1234.5").unwrap();
+        let patch = bubu_model::StylePatch {
+            num_fmt: Some(fmt.into()),
+            ..Default::default()
+        };
+        engine
+            .apply_style(&[bubu_model::CellRange::new(0, 1, col, 1, col)], &patch)
+            .unwrap();
+    }
+    let path = temp("numfmt");
+    bubu_xlsx::save_workbook(&engine, None, &path).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+    let mut styles = String::new();
+    zip.by_name("xl/styles.xml")
+        .unwrap()
+        .read_to_string(&mut styles)
+        .unwrap();
+    let _ = std::fs::remove_file(&path);
+    // Excel reserves ids below 164 for built-in formats; "General" is built-in (id 0).
+    let ids: Vec<i32> = styles
+        .split("<numFmt ")
+        .skip(1)
+        .map(|s| s.split('"').nth(1).unwrap().parse().unwrap())
+        .collect();
+    assert!(!ids.is_empty());
+    assert!(ids.iter().all(|&id| id >= 164), "custom ids: {ids:?}");
+    assert!(!styles.to_lowercase().contains("formatcode=\"general\""));
+}

@@ -88,6 +88,9 @@ export function createMockBackend(): Backend {
     async saveWorkbook() {
       return null;
     },
+    async askConfirm(message: string) {
+      return window.confirm(message);
+    },
     async saveWorkbookAs() {
       return null;
     },

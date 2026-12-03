@@ -1,5 +1,5 @@
 // Toolbar from the artboard: font, B/I/U, alignment, number formats, borders, colours, merge.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { applyBorders, applyStyle, toggle, toggleMerge, type BorderPreset } from "../format/actions";
 import { ColorGrid } from "../format/ColorGrid";
@@ -39,6 +39,16 @@ function Btn({ label, children, className, on, onClick }: BtnProps) {
 function Drop({ label, icon, swatch, children }: { label: string; icon: ReactNode; swatch?: string | null; children(close: () => void): ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  // Keep the panel inside the window: near the right edge, slide it left.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return setShift(0);
+    const r = el.getBoundingClientRect();
+    const over = r.right - shift - (window.innerWidth - 8);
+    setShift(over > 0 ? over : 0);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -53,7 +63,11 @@ function Drop({ label, icon, swatch, children }: { label: string; icon: ReactNod
           {swatch !== undefined && <span className="tb-swatch" style={{ background: swatch ?? "transparent" }} />}
         </span>
       </Btn>
-      {open && <div className="tb-panel">{children(() => setOpen(false))}</div>}
+      {open && (
+        <div className="tb-panel" ref={panel} style={shift ? { left: -shift } : undefined}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
     </div>
   );
 }

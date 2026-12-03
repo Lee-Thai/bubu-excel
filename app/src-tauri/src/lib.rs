@@ -1,5 +1,6 @@
 //! Bubu Excel's Tauri app.
 
+mod ask;
 mod commands;
 mod format_cmds;
 mod save_file;
@@ -29,6 +30,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         workbook_file::open_workbook,
         save_file::save_workbook,
         save_file::save_workbook_as,
+        ask::ask_confirm,
         format_cmds::sheet_layout,
         format_cmds::cell_style,
         format_cmds::apply_style,
@@ -54,6 +56,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         workbook_file::open_workbook,
         save_file::save_workbook,
         save_file::save_workbook_as,
+        ask::ask_confirm,
         format_cmds::sheet_layout,
         format_cmds::cell_style,
         format_cmds::apply_style,
