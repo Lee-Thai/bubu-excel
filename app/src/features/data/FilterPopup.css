@@ -1,0 +1,72 @@
+.filter-popup {
+  position: fixed;
+  z-index: 45;
+  width: 240px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--text);
+}
+.filter-sep {
+  margin: 4px 6px;
+  border-top: 1px solid var(--border);
+}
+.filter-search {
+  margin: 2px 6px 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+}
+.filter-list {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0 6px;
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.filter-item:hover {
+  background: var(--menu-hover);
+}
+.filter-note {
+  padding: 6px 8px;
+  color: var(--text-muted);
+}
+.filter-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 6px 4px;
+}
+.filter-btn {
+  min-width: 64px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.filter-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent-border);
+  color: var(--surface);
+}

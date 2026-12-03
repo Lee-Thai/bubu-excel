@@ -14,8 +14,12 @@ pub type CmdResult<T> = Result<T, String>;
 #[derive(Serialize)]
 pub struct SheetInfo {
     pub index: u32,
+    /// Stays the same when the sheet is renamed or moved.
+    pub id: u32,
     pub name: String,
     pub hidden: bool,
+    /// Tab colour "#RRGGBB".
+    pub color: Option<String>,
 }
 
 /// A cell sent to the grid for drawing: one with data, or an empty one with a fill or borders.
@@ -77,13 +81,18 @@ pub fn with_engine<T>(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> Cm
 
 /// Like `with_engine` but for commands that edit data: marks the workbook as changed
 /// (so the background recalculation does not overwrite it), then recalculates affected cells.
+/// Everything one command changes is a single undo step.
 pub fn edit_engine(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<()>) -> CmdResult<()> {
     let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
     state.bump();
     state.set_dirty(true);
-    f(&mut engine)?;
+    let mut failed = None;
+    let _ = engine.grouped(|e| {
+        failed = f(e).err();
+        Ok(())
+    });
     engine.recalculate_changed();
-    Ok(())
+    failed.map_or(Ok(()), Err)
 }
 
 fn kind_of(v: &CellValue) -> Option<&'static str> {
@@ -136,14 +145,15 @@ pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<RangeData> {
 #[tauri::command(async)]
 pub fn sheet_list(state: State<'_, AppState>) -> CmdResult<Vec<SheetInfo>> {
     with_engine(&state, |e| {
-        Ok(e.sheet_names()
+        Ok(e.sheets()
             .into_iter()
-            .zip(e.sheet_hidden())
             .enumerate()
-            .map(|(i, (name, hidden))| SheetInfo {
+            .map(|(i, s)| SheetInfo {
                 index: i as u32,
-                name,
-                hidden,
+                id: s.id,
+                name: s.name,
+                hidden: s.hidden,
+                color: s.color,
             })
             .collect())
     })

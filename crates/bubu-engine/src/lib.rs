@@ -1,17 +1,28 @@
 //! bubu-engine: wraps IronCalc behind our own API so the engine can be replaced later
 //! (see docs/decisions/0002-ironcalc-engine.md).
 
+mod clipboard;
 mod deps;
 mod display;
+mod filter;
+mod history;
 mod layout;
 mod range;
 mod save;
+mod sheets;
+mod sort;
+mod structure;
 mod style;
 mod verify;
 
+pub use clipboard::{Copied, PasteMode};
 pub use display::{format_display, CellDisplay, FILL_MARK};
+pub use filter::{AutoFilter, FilterValue};
 pub use layout::{AxisSize, SheetLayout, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT};
 pub use range::RangeStats;
+pub use sheets::SheetInfo;
+pub use sort::SortBy;
+pub use structure::Axis;
 pub use verify::{Mismatch, SavedValues};
 
 use std::path::Path;
@@ -21,7 +32,7 @@ use deps::{DepGraph, Pos};
 use ironcalc::base::cell::CellValue as IcValue;
 use ironcalc::base::expressions::types::CellReferenceIndex;
 use ironcalc::base::types::CellType;
-use ironcalc::base::Model;
+use ironcalc::base::{Model, UserModel};
 
 pub(crate) const LOCALE: &str = "en";
 const LANGUAGE: &str = "en";
@@ -41,11 +52,24 @@ pub type Result<T> = std::result::Result<T, EngineError>;
 
 /// A workbook open in the engine.
 pub struct Engine {
-    model: Model<'static>,
+    /// IronCalc's model plus its undo history. Automatic evaluation is paused:
+    /// we recalculate incrementally ourselves (see `recalculate_changed`).
+    user: UserModel<'static>,
     /// Dependency graph; None when formulas changed and it must be rebuilt.
     graph: Option<DepGraph>,
     /// Cells edited since the last recalculation.
     changed: Vec<Pos>,
+    /// Rows, columns or sheets changed: the next recalculation must be a full one.
+    full: bool,
+    /// The cells last copied or cut in this app.
+    held: Option<clipboard::Held>,
+    /// Sheet names in the file last opened or saved, by sheet id (sheets may be renamed since).
+    origin_names: std::collections::HashMap<u32, String>,
+    /// AutoFilter of each sheet, by sheet id.
+    filters: std::collections::HashMap<u32, filter::AutoFilter>,
+    /// Filter changes by undo tag (see filter.rs).
+    filter_steps: std::collections::HashMap<u64, filter::FilterStep>,
+    next_tag: u64,
 }
 
 /// Outcome of one recalculation.
@@ -75,32 +99,72 @@ impl Engine {
     }
 
     fn wrap(model: Model<'static>) -> Self {
-        Self {
-            model,
+        let mut user = UserModel::from_model(model);
+        user.pause_evaluation();
+        user.set_history_limit(history::MAX_UNDO_STEPS);
+        let mut engine = Self {
+            user,
             graph: None,
             changed: Vec::new(),
-        }
+            full: false,
+            held: None,
+            origin_names: Default::default(),
+            filters: Default::default(),
+            filter_steps: Default::default(),
+            next_tag: 0,
+        };
+        engine.remember_sheet_names();
+        engine
+    }
+
+    /// Name the sheet had in the file last opened or saved; None for a sheet added since.
+    pub fn original_sheet_name(&self, id: u32) -> Option<&str> {
+        self.origin_names.get(&id).map(String::as_str)
+    }
+
+    /// Call after saving: the saved file becomes the original.
+    pub fn remember_sheet_names(&mut self) {
+        self.origin_names = self.sheets().into_iter().map(|s| (s.id, s.name)).collect();
+    }
+
+    pub(crate) fn model(&self) -> &Model<'_> {
+        self.user.get_model()
+    }
+
+    /// The model for edits that are deliberately not part of the undo history.
+    pub(crate) fn model_mut(&mut self) -> &mut Model<'static> {
+        self.user.get_model_mut()
     }
 
     /// Recalculates the whole workbook.
     pub fn recalculate(&mut self) {
-        self.model.evaluate();
+        self.user.evaluate();
         self.changed.clear();
+        self.full = false;
     }
 
     /// Recalculates only the cells affected by edits since the last recalculation.
     pub fn recalculate_changed(&mut self) -> Recalc {
+        // Diffs kept for syncing remote models are never used: drop them.
+        self.user.clear_send_queue();
+        if self.full {
+            self.graph = None;
+            self.recalculate();
+            return Recalc::Full;
+        }
         if self.changed.is_empty() {
             return Recalc::Nothing;
         }
-        let graph = self.graph.get_or_insert_with(|| DepGraph::build(&self.model));
+        let graph = self
+            .graph
+            .get_or_insert_with(|| DepGraph::build(self.user.get_model()));
         let dirty: Vec<CellReferenceIndex> = graph
             .dirty(&self.changed)
             .into_iter()
             .map(|(sheet, row, column)| CellReferenceIndex { sheet, row, column })
             .collect();
         self.changed.clear();
-        if self.model.evaluate_cells(&dirty) {
+        if self.user.get_model_mut().evaluate_cells(&dirty) {
             Recalc::Partial(dirty.len())
         } else {
             Recalc::Full
@@ -110,7 +174,7 @@ impl Engine {
     /// Number of formula cells in the dependency graph (rebuilt if needed).
     pub fn formula_count(&mut self) -> usize {
         self.graph
-            .get_or_insert_with(|| DepGraph::build(&self.model))
+            .get_or_insert_with(|| DepGraph::build(self.user.get_model()))
             .formula_count()
     }
 
@@ -127,11 +191,11 @@ impl Engine {
     }
 
     pub fn sheet_count(&self) -> usize {
-        self.model.get_worksheets_properties().len()
+        self.model().get_worksheets_properties().len()
     }
 
     pub fn sheet_names(&self) -> Vec<String> {
-        self.model
+        self.model()
             .get_worksheets_properties()
             .into_iter()
             .map(|p| p.name)
@@ -140,7 +204,7 @@ impl Engine {
 
     /// Which sheets are hidden (hidden or veryHidden in xlsx), in sheet order.
     pub fn sheet_hidden(&self) -> Vec<bool> {
-        self.model
+        self.model()
             .get_worksheets_properties()
             .into_iter()
             .map(|p| p.state != "visible")
@@ -149,7 +213,7 @@ impl Engine {
 
     /// Every cell with data or formatting, ordered by sheet, row, column.
     pub fn cells(&self) -> Vec<CellAddr> {
-        self.model
+        self.model()
             .get_all_cells()
             .into_iter()
             .filter(|c| c.row > 0 && c.column > 0)
@@ -160,8 +224,8 @@ impl Engine {
     /// Input as if the user typed into the cell (number, text, or a formula starting with "=").
     pub fn set_input(&mut self, addr: CellAddr, input: &str) -> Result<()> {
         let had_formula = self.has_formula(addr);
-        self.model
-            .set_user_input(addr.sheet, addr.row as i32, addr.col as i32, input.to_string())
+        self.user
+            .set_user_input(addr.sheet, addr.row as i32, addr.col as i32, input)
             .map_err(EngineError::Engine)?;
         let touched = had_formula || self.has_formula(addr);
         self.note_change(addr, touched);
@@ -170,7 +234,7 @@ impl Engine {
 
     pub fn value(&self, addr: CellAddr) -> Result<CellValue> {
         let v = self
-            .model
+            .model()
             .get_cell_value_by_index(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)?;
         Ok(match v {
@@ -188,7 +252,7 @@ impl Engine {
 
     fn is_error_cell(&self, addr: CellAddr) -> Result<bool> {
         let t = self
-            .model
+            .model()
             .get_cell_type(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)?;
         Ok(matches!(t, CellType::ErrorValue))
@@ -196,7 +260,7 @@ impl Engine {
 
     /// The cell's formula (with a leading "="), or None if the cell has no formula.
     pub fn formula(&self, addr: CellAddr) -> Result<Option<String>> {
-        self.model
+        self.model()
             .get_cell_formula(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)
     }
@@ -218,6 +282,16 @@ impl Engine {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_clipboard;
+#[cfg(test)]
 mod tests_format;
 #[cfg(test)]
+mod tests_history;
+#[cfg(test)]
 mod tests_recalc;
+#[cfg(test)]
+mod tests_sheets;
+#[cfg(test)]
+mod tests_sort;
+#[cfg(test)]
+mod tests_structure;

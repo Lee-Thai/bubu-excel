@@ -1,0 +1,46 @@
+/* Drop-down list of menu entries: the menu bar and right-click menus. */
+.menu-dropdown {
+  z-index: 20;
+  min-width: 220px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+.menu-entry {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.menu-entry:hover {
+  background: var(--menu-hover);
+  color: var(--menu-hover-text);
+}
+.menu-sep {
+  margin-top: 5px;
+  position: relative;
+}
+.menu-sep::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -3px;
+  border-top: 1px solid var(--border);
+}
+.menu-shortcut {
+  color: var(--text-muted);
+}
+.menu-entry:hover .menu-shortcut {
+  color: inherit;
+}

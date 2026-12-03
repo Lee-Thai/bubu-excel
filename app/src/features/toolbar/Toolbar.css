@@ -22,8 +22,12 @@
   cursor: pointer;
   padding: 0;
 }
-.tb-btn:hover {
+.tb-btn:hover:not(:disabled) {
   background: var(--hover);
+}
+.tb-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .tb-text {
   font: 500 14px var(--font-ui);

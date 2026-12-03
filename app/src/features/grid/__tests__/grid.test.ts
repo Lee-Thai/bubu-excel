@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MAX_ROWS, a1, columnLetters } from "../../../shared/address";
 import { inSelection, selectRows, selectionRange, single } from "../../../shared/state/selection";
 import { AxisSizes } from "../geometry";
-import { navigate } from "../keys";
+import { navigate, TabReturn } from "../keys";
+import { rangeToLoad } from "../panes";
 
 describe("AxisSizes", () => {
   it("tính vị trí với kích thước đã đổi", () => {
@@ -69,5 +70,35 @@ describe("vùng chọn và phím", () => {
     expect(inSelection(s, 8, 1)).toBe(false);
     const s2 = selectRows(s, 9, true, 1);
     expect(selectionRange(s2).lastRow).toBe(9);
+  });
+});
+
+describe("Tab then Enter", () => {
+  it("returns to the column where the Tabs started", () => {
+    const t = new TabReturn();
+    let sel = single({ row: 2, col: 1 });
+    const press = (key: string) => {
+      const k = { key, shift: false, mod: false };
+      sel = t.apply(sel, k, navigate(sel, k, 10)) ?? sel;
+    };
+    press("Tab");
+    press("Tab");
+    expect(sel.active).toEqual({ row: 2, col: 3 });
+    press("Enter");
+    expect(sel.active).toEqual({ row: 3, col: 1 });
+    // Without Tabs, Enter just goes down; an arrow forgets the start.
+    press("Tab");
+    press("ArrowRight");
+    press("Enter");
+    expect(sel.active).toEqual({ row: 4, col: 3 });
+  });
+});
+
+describe("frozen panes", () => {
+  it("load the frozen rows and columns however far the sheet is scrolled", () => {
+    const vp = { width: 800, height: 600, scrollX: 5000, scrollY: 9000, freezeRows: 6, freezeCols: 4 };
+    const v = { firstRow: 400, lastRow: 430, firstCol: 70, lastCol: 80 };
+    expect(rangeToLoad(v, vp)).toEqual({ firstRow: 1, lastRow: 430, firstCol: 1, lastCol: 80 });
+    expect(rangeToLoad(v, { ...vp, freezeRows: 0, freezeCols: 0 })).toEqual(v);
   });
 });

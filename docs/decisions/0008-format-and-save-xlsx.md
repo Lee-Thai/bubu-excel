@@ -48,6 +48,7 @@ Trạng thái: chốt (Sprint 3).
 - "General" viết hoa hay thường đều được đổi về định dạng có sẵn số 0, không lưu thành định dạng tự tạo.
 
 ## Giới hạn đã biết
-- Định dạng đặt cho cả cột hoặc cả hàng (style cấp cột/hàng) chưa được vẽ trên ô trống. Ô có giá trị vẫn hiện đúng.
-- Áp định dạng cho cả cột hoặc cả hàng chỉ áp tới hết vùng đã dùng, tối đa 2 triệu ô.
-- Vùng autoFilter chép lại theo địa chỉ cũ. Khi có chèn/xoá hàng (Sprint 4) thì phải dời theo.
+- Định dạng đặt cho cả cột hoặc cả hàng (style cấp cột/hàng) chưa được vẽ trên ô trống (ví dụ màu nền cả hàng chỉ hiện ở ô có dữ liệu). Ô có giá trị vẫn hiện đúng.
+- Áp định dạng cho cả cột hoặc cả hàng: các ô đang dùng được định dạng (tối đa 2 triệu ô), và từ Sprint 4 chính hàng/cột cũng nhận style nên ô gõ sau cũng có định dạng đó.
+- Từ Sprint 4, autoFilter không chép từ file gốc nữa mà ghi theo cài đặt trong engine (decisions/0011).
+- Kéo điền (fill handle) một ô chữ như "Tháng 1" không tăng số (giới hạn của IronCalc); chọn hai ô "1", "2" rồi kéo thì tăng đúng.

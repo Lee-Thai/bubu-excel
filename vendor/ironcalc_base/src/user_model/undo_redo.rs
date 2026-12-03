@@ -131,6 +131,7 @@ impl<'a> UserModel<'a> {
                 } => {
                     self.model.set_column_hidden(*sheet, *column, *old_value)?;
                 }
+                Diff::Tag { .. } => {}
                 Diff::SetRowHidden {
                     sheet,
                     row,
@@ -695,6 +696,7 @@ impl<'a> UserModel<'a> {
                 } => {
                     self.model.set_column_hidden(*sheet, *column, *new_value)?;
                 }
+                Diff::Tag { .. } => {}
                 Diff::SetRowHidden {
                     sheet,
                     row,

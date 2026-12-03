@@ -9,6 +9,8 @@ import { useActiveStyle } from "../format/useActiveStyle";
 import { icons } from "./icons";
 import "./Toolbar.css";
 import { pressClick } from "../../shared/ui/pressClick";
+import { useWorkbook } from "../../shared/state/workbook";
+import { sortSelection, toggleFilter } from "../data/actions";
 
 const t = vi.toolbar;
 
@@ -18,9 +20,10 @@ interface BtnProps {
   className?: string;
   on?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
 }
 
-function Btn({ label, children, className, on, onClick }: BtnProps) {
+function Btn({ label, children, className, on, onClick, disabled }: BtnProps) {
   return (
     <button
       type="button"
@@ -29,6 +32,7 @@ function Btn({ label, children, className, on, onClick }: BtnProps) {
       aria-pressed={on}
       title={label}
       tabIndex={-1}
+      disabled={disabled}
       onClick={onClick}
     >
       {children}
@@ -87,6 +91,11 @@ function Drop({
 
 const Sep = () => <div className="tb-sep" />;
 
+const SORT_ITEMS: [string, boolean][] = [
+  [vi.dataMenu.sortAsc, false],
+  [vi.dataMenu.sortDesc, true],
+];
+
 const BORDER_PRESETS: [BorderPreset, string][] = [
   ["all", t.borderAll],
   ["outside", t.borderOutside],
@@ -102,6 +111,8 @@ const MERGE_ITEMS: [string, () => Promise<void>][] = [
 
 export function Toolbar() {
   const s = useActiveStyle();
+  const canUndo = useWorkbook((w) => w.canUndo);
+  const canRedo = useWorkbook((w) => w.canRedo);
   const [fill, setFill] = useState<string | null>("#FFFF00");
   const [color, setColor] = useState<string | null>("#FF0000");
   const fmt = s?.numFmt ?? "General";
@@ -113,8 +124,12 @@ export function Toolbar() {
       // Keeps the grid focused and makes single clicks reliable (see pressClick).
       {...pressClick}
     >
-      <Btn label={t.undo}>{icons.undo}</Btn>
-      <Btn label={t.redo}>{icons.redo}</Btn>
+      <Btn label={t.undo} disabled={!canUndo} onClick={() => void useWorkbook.getState().undo()}>
+        {icons.undo}
+      </Btn>
+      <Btn label={t.redo} disabled={!canRedo} onClick={() => void useWorkbook.getState().redo()}>
+        {icons.redo}
+      </Btn>
       <Btn label={t.print}>{icons.print}</Btn>
       <Sep />
       <select
@@ -230,8 +245,29 @@ export function Toolbar() {
         </Drop>
       </div>
       <Sep />
-      <Btn label={t.filter}>{icons.filter}</Btn>
-      <Btn label={t.sort}>{icons.sort}</Btn>
+      <Btn label={t.filter} onClick={() => void toggleFilter()}>
+        {icons.filter}
+      </Btn>
+      <Drop label={t.sort} icon={icons.sort} align="right">
+        {(close) => (
+          <div className="tb-menu">
+            {SORT_ITEMS.map(([label, descending]) => (
+              <button
+                key={label}
+                type="button"
+                className="tb-menu-item"
+                tabIndex={-1}
+                onClick={() => {
+                  close();
+                  void sortSelection(descending);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </Drop>
     </div>
   );
 }

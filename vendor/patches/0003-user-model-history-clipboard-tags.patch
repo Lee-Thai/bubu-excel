@@ -1,0 +1,526 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 512d9e4..b580e6e 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -77,6 +77,8 @@ pub use model::get_milliseconds_since_epoch;
+ pub use model::FmtSettings;
+ pub use model::Model;
+ pub use user_model::BorderArea;
++pub use user_model::Clipboard;
+ pub use user_model::ClipboardData;
++pub use user_model::HistoryEffect;
+ pub use user_model::UserModel;
+ pub use utils::get_all_timezones;
+diff --git a/src/user_model/autofill.rs b/src/user_model/autofill.rs
+index c4f56a3..0f3c6c2 100644
+--- a/src/user_model/autofill.rs
++++ b/src/user_model/autofill.rs
+@@ -524,7 +524,8 @@ impl<'a> UserModel<'a> {
+         }
+         self.apply_fill_merge_creation(sheet, &plan, &mut diff_list)?;
+         self.push_diff_list(diff_list);
+-        self.evaluate();
++        // Bubu patch 0003: respect pause_evaluation like every other edit.
++        self.evaluate_if_not_paused();
+         Ok(())
+     }
+ 
+@@ -706,7 +707,8 @@ impl<'a> UserModel<'a> {
+         }
+         self.apply_fill_merge_creation(sheet, &plan, &mut diff_list)?;
+         self.push_diff_list(diff_list);
+-        self.evaluate();
++        // Bubu patch 0003: respect pause_evaluation like every other edit.
++        self.evaluate_if_not_paused();
+         Ok(())
+     }
+ 
+diff --git a/src/user_model/bubu.rs b/src/user_model/bubu.rs
+new file mode 100644
+index 0000000..7b58120
+--- /dev/null
++++ b/src/user_model/bubu.rs
+@@ -0,0 +1,339 @@
++//! Bubu patch 0003: hooks used by bubu-engine on top of UserModel.
++//! - group several edits into one undo step and cap the history;
++//! - record a whole cell, row or column style (Bubu edits styles as a whole, not by path);
++//! - tell which cells an undo/redo will change, for incremental recalculation;
++//! - mutable access to the model for edits that are not part of the history;
++//! - copy/paste of an explicit range instead of the UI selection;
++//! - deleting rows/columns so that undo also restores formulas that became #REF!;
++//! - tags in undo steps, so bubu-engine can undo state it keeps outside the model.
++
++use crate::{expressions::types::Area, model::Model, types::Style};
++
++use super::{
++    clipboard::Clipboard,
++    common::UserModel,
++    history::{Diff, DiffList},
++};
++
++/// What applying an undo or redo step changes, as far as values are concerned.
++#[derive(Debug, Clone, Default, PartialEq, Eq)]
++pub struct HistoryEffect {
++    /// Cells whose content changes: (sheet, row, column).
++    pub cells: Vec<(u32, i32, i32)>,
++    /// Rows/columns/sheets/names changed: formulas must be re-parsed and everything recalculated.
++    pub structural: bool,
++    /// Tags pushed with `push_tag` in the step.
++    pub tags: Vec<u64>,
++}
++
++fn area_cells(out: &mut Vec<(u32, i32, i32)>, sheet: u32, row: i32, column: i32, width: i32, height: i32) {
++    for r in row..row + height {
++        for c in column..column + width {
++            out.push((sheet, r, c));
++        }
++    }
++}
++
++fn effect_of(list: &DiffList) -> HistoryEffect {
++    let mut effect = HistoryEffect::default();
++    for diff in list {
++        match diff {
++            Diff::SetCellValue { sheet, row, column, .. } => effect.cells.push((*sheet, *row, *column)),
++            Diff::SetArrayValue { sheet, row, column, width, height, .. }
++            | Diff::RangeClearContents { sheet, row, column, width, height, .. }
++            | Diff::RangeClearAll { sheet, row, column, width, height, .. } => {
++                area_cells(&mut effect.cells, *sheet, *row, *column, *width, *height)
++            }
++            Diff::Tag { id } => effect.tags.push(*id),
++            Diff::CellClearFormatting { .. }
++            | Diff::SetCellStyle { .. }
++            | Diff::ApplyNamedStyle { .. }
++            | Diff::SetColumnWidth { .. }
++            | Diff::SetColumnHidden { .. }
++            | Diff::SetRowHeight { .. }
++            | Diff::SetRowHidden { .. }
++            | Diff::SetColumnStyle { .. }
++            | Diff::SetRowStyle { .. }
++            | Diff::DeleteColumnStyle { .. }
++            | Diff::DeleteRowStyle { .. }
++            | Diff::SetFrozenRowsCount { .. }
++            | Diff::SetFrozenColumnsCount { .. }
++            | Diff::SetSheetColor { .. }
++            | Diff::SetSheetState { .. }
++            | Diff::SetShowGridLines { .. }
++            | Diff::SetMergedCells { .. }
++            | Diff::SetWorkbookName { .. } => {}
++            // Anything else may move cells or change what formulas refer to.
++            _ => effect.structural = true,
++        }
++    }
++    effect
++}
++
++impl<'a> UserModel<'a> {
++    /// Mutable access to the model. Edits made through it are NOT recorded in the history.
++    pub fn get_model_mut(&mut self) -> &mut Model<'a> {
++        &mut self.model
++    }
++
++    /// Edits until the matching `end_group` become a single undo step.
++    pub fn begin_group(&mut self) {
++        self.history.begin_group();
++    }
++
++    /// Closes a group opened by `begin_group`.
++    pub fn end_group(&mut self) {
++        self.history.end_group();
++    }
++
++    /// Keeps at most `limit` undo steps (0 = no limit).
++    pub fn set_history_limit(&mut self, limit: usize) {
++        self.history.limit = limit;
++    }
++
++    /// Records a marker in the current undo step (see `HistoryEffect::tags`).
++    pub fn push_tag(&mut self, id: u64) {
++        self.history.push(vec![Diff::Tag { id }]);
++    }
++
++    /// Number of steps that can be undone.
++    pub fn undo_steps(&self) -> usize {
++        self.history.undo_stack.len()
++    }
++
++    /// Drops the queue of diffs kept for syncing remote models (Bubu does not sync).
++    pub fn clear_send_queue(&mut self) {
++        self.send_queue.clear();
++    }
++
++    /// What `undo` would change, or None if there is nothing to undo.
++    pub fn undo_effect(&self) -> Option<HistoryEffect> {
++        self.history.undo_stack.last().map(effect_of)
++    }
++
++    /// What `redo` would change, or None if there is nothing to redo.
++    pub fn redo_effect(&self) -> Option<HistoryEffect> {
++        self.history.redo_stack.last().map(effect_of)
++    }
++
++    /// Sets the whole style of each cell, as one undo step.
++    pub fn set_cells_style(&mut self, cells: &[(u32, i32, i32, Style)]) -> Result<(), String> {
++        let mut diff_list = Vec::with_capacity(cells.len());
++        for (sheet, row, column, style) in cells {
++            let old_value = self.model.get_cell_style_or_none(*sheet, *row, *column)?;
++            self.model.set_cell_style(*sheet, *row, *column, style)?;
++            diff_list.push(Diff::SetCellStyle {
++                sheet: *sheet,
++                row: *row,
++                column: *column,
++                old_value: Box::new(old_value),
++                new_value: Box::new(style.clone()),
++            });
++        }
++        self.push_diff_list(diff_list);
++        Ok(())
++    }
++
++    /// Sets the style of whole rows (`rows`) or whole columns, as one undo step. Cells
++    /// typed there later take it (Excel's row/column formatting).
++    pub fn set_lines_style(&mut self, sheet: u32, rows: bool, lines: &[(i32, Style)]) -> Result<(), String> {
++        let mut diff_list = Vec::with_capacity(lines.len());
++        for (index, style) in lines {
++            let (index, new_value) = (*index, Box::new(style.clone()));
++            if rows {
++                let old_value = Box::new(self.model.get_row_style(sheet, index)?);
++                self.model.set_row_style(sheet, index, style)?;
++                diff_list.push(Diff::SetRowStyle { sheet, row: index, old_value, new_value });
++            } else {
++                let old_value = Box::new(self.model.get_column_style(sheet, index)?);
++                self.model.set_column_style(sheet, index, style)?;
++                diff_list.push(Diff::SetColumnStyle { sheet, column: index, old_value, new_value });
++            }
++        }
++        self.push_diff_list(diff_list);
++        Ok(())
++    }
++}
++
++impl Clipboard {
++    /// The copied cells as tab-separated text (formatted values).
++    pub fn text(&self) -> &str {
++        &self.csv
++    }
++
++    /// Sheet the cells were copied from.
++    pub fn sheet(&self) -> u32 {
++        self.sheet
++    }
++
++    /// Copied range (first row, first column, last row, last column), clamped to the used area.
++    pub fn range(&self) -> (i32, i32, i32, i32) {
++        self.range
++    }
++
++    /// Content (formula or input text) and style of a copied cell.
++    pub fn cell(&self, row: i32, column: i32) -> Option<(&str, &Style)> {
++        self.data
++            .get(&row)
++            .and_then(|r| r.get(&column))
++            .map(|c| (c.text.as_str(), &c.style))
++    }
++}
++
++impl UserModel<'_> {
++    /// Copies `area` (whatever the selection is).
++    pub fn copy_area(&mut self, area: &Area) -> Result<Clipboard, String> {
++        self.select_area(area)?;
++        self.copy_to_clipboard()
++    }
++
++    /// Pastes `clipboard` with its top-left cell at (sheet, row, column), as one undo step.
++    /// `is_cut` moves the cells instead (the source is cleared).
++    pub fn paste_at(
++        &mut self,
++        sheet: u32,
++        row: i32,
++        column: i32,
++        clipboard: &Clipboard,
++        is_cut: bool,
++    ) -> Result<(), String> {
++        self.select_area(&Area {
++            sheet,
++            row,
++            column,
++            width: 1,
++            height: 1,
++        })?;
++        self.paste_from_clipboard(clipboard.sheet, clipboard.range, &clipboard.data, is_cut)
++    }
++
++    /// Pastes tab-separated text with its top-left cell at the top-left of `area`.
++    pub fn paste_text_at(&mut self, area: &Area, text: &str) -> Result<(), String> {
++        self.select_area(area)?;
++        self.paste_csv_string(area, text)
++    }
++
++    /// A formula copied from `from` moved to `to` with relative references shifted.
++    pub fn shift_formula(
++        &mut self,
++        formula: &str,
++        sheet: u32,
++        from: (i32, i32),
++        to: (i32, i32),
++    ) -> Result<String, String> {
++        use crate::expressions::types::CellReferenceIndex;
++        let source = CellReferenceIndex {
++            sheet,
++            row: from.0,
++            column: from.1,
++        };
++        let target = CellReferenceIndex {
++            sheet,
++            row: to.0,
++            column: to.1,
++        };
++        self.model.extend_copied_value(formula, &source, &target)
++    }
++
++    fn select_area(&mut self, area: &Area) -> Result<(), String> {
++        self.set_selected_sheet(area.sheet)?;
++        self.set_selected_cell(area.row, area.column)?;
++        self.set_selected_range(
++            area.row,
++            area.column,
++            area.row + area.height - 1,
++            area.column + area.width - 1,
++        )
++    }
++}
++
++impl UserModel<'_> {
++    /// Deletes `count` rows (or columns) at `at` like `delete_rows`/`delete_columns`, but
++    /// also records the formulas the deletion turns into #REF!, so undo restores them
++    /// (upstream only restores the deleted cells themselves).
++    pub fn delete_keeping_refs(&mut self, sheet: u32, rows: bool, at: i32, count: i32) -> Result<(), String> {
++        let axis = move |r: i32, c: i32| if rows { r } else { c };
++        self.keeping_refs(
++            move |s, r, c| s == sheet && axis(r, c) >= at && axis(r, c) < at + count,
++            move |s, r, c| match (s == sheet, rows) {
++                (true, true) if r >= at + count => (s, r - count, c),
++                (true, false) if c >= at + count => (s, r, c - count),
++                _ => (s, r, c),
++            },
++            move |m| {
++                if rows {
++                    m.delete_rows(sheet, at, count)
++                } else {
++                    m.delete_columns(sheet, at, count)
++                }
++            },
++        )
++    }
++
++    /// Deletes a worksheet; undo also restores formulas of other sheets that pointed to it.
++    pub fn delete_sheet_keeping_refs(&mut self, sheet: u32) -> Result<(), String> {
++        self.keeping_refs(
++            move |s, _, _| s == sheet,
++            move |s, r, c| (if s > sheet { s - 1 } else { s }, r, c),
++            move |m| m.delete_sheet(sheet),
++        )
++    }
++
++    /// Runs `op` (a deletion) as one undo step. Formulas that `op` turns into #REF!
++    /// get a diff placed before it, so undo puts them back once the deleted part is back.
++    /// `gone` tells which cells `op` deletes, `moved` where the other cells end up.
++    fn keeping_refs(
++        &mut self,
++        gone: impl Fn(u32, i32, i32) -> bool,
++        moved: impl Fn(u32, i32, i32) -> (u32, i32, i32),
++        op: impl FnOnce(&mut Self) -> Result<(), String>,
++    ) -> Result<(), String> {
++        let mut formulas = Vec::new();
++        for (index, ws) in self.model.workbook.worksheets.iter().enumerate() {
++            let index = index as u32;
++            for (row, column, cell) in ws.sheet_data.cells() {
++                if cell.has_formula() && !gone(index, row, column) {
++                    formulas.push((index, row, column, cell.into_owned()));
++                }
++            }
++        }
++        let formulas: Vec<_> = formulas
++            .into_iter()
++            .filter_map(|(s, r, c, cell)| match self.model.get_cell_formula(s, r, c) {
++                Ok(Some(f)) if !f.contains("#REF!") => Some((s, r, c, f, cell)),
++                _ => None,
++            })
++            .collect();
++
++        self.history.begin_group();
++        let mark = self.history.group.as_ref().map_or(0, |g| g.len());
++        let result = op(self);
++        if result.is_ok() {
++            let mut restore = Vec::new();
++            for (s, r, c, f, cell) in formulas {
++                let (ns, nr, nc) = moved(s, r, c);
++                if let Ok(Some(after)) = self.model.get_cell_formula(ns, nr, nc) {
++                    if after.contains("#REF!") {
++                        // Redo applies it before the deletion (same formula, harmless);
++                        // undo applies it after the deleted part is back.
++                        restore.push(Diff::SetCellValue {
++                            sheet: s,
++                            row: r,
++                            column: c,
++                            new_value: f,
++                            old_value: Box::new(Some(cell)),
++                        });
++                    }
++                }
++            }
++            if !restore.is_empty() {
++                let group = self.history.group.get_or_insert_with(Vec::new);
++                let tail = group.split_off(mark);
++                group.extend(restore);
++                group.extend(tail);
++            }
++        }
++        self.history.end_group();
++        result
++    }
++}
+diff --git a/src/user_model/clipboard.rs b/src/user_model/clipboard.rs
+index 8795edd..26597a9 100644
+--- a/src/user_model/clipboard.rs
++++ b/src/user_model/clipboard.rs
+@@ -29,15 +29,16 @@ pub type ClipboardTuple = (i32, i32, i32, i32);
+ 
+ #[derive(Serialize, Deserialize)]
+ pub struct ClipboardCell {
+-    text: String,
++    pub(crate) text: String,
+     is_spill: bool,
+-    style: Style,
++    pub(crate) style: Style,
+     // the link attached to the cell, if any (`default` keeps older clipboard
+     // payloads without the field deserializable)
+     #[serde(default)]
+     link: Option<Link>,
+ }
+ 
++/// Cells copied with `copy_to_clipboard` (Bubu patch 0003 exports it).
+ #[derive(Serialize, Deserialize)]
+ pub struct Clipboard {
+     pub(crate) csv: String,
+diff --git a/src/user_model/common.rs b/src/user_model/common.rs
+index 3b9f74f..ee2bb96 100644
+--- a/src/user_model/common.rs
++++ b/src/user_model/common.rs
+@@ -213,8 +213,8 @@ fn update_style(old_value: &Style, style_path: &str, value: &str) -> Result<Styl
+ /// ```
+ pub struct UserModel<'a> {
+     pub(crate) model: Model<'a>,
+-    history: History,
+-    send_queue: Vec<QueueDiffs>,
++    pub(super) history: History,
++    pub(super) send_queue: Vec<QueueDiffs>,
+     pause_evaluation: bool,
+     /// What the user is looking at: selected sheet, selection and scroll
+     /// position of each sheet, window size. Runtime state only: it is not
+diff --git a/src/user_model/history.rs b/src/user_model/history.rs
+index e3a9229..8a50d64 100644
+--- a/src/user_model/history.rs
++++ b/src/user_model/history.rs
+@@ -315,6 +315,11 @@ pub(crate) enum Diff {
+         old_value: Vec<MergedCell>,
+         new_value: Vec<MergedCell>,
+     },
++    // Bubu patch 0003: a marker with no effect on the model. bubu-engine keeps state of its
++    // own (e.g. AutoFilter settings) per tag and restores it when the step is undone/redone.
++    Tag {
++        id: u64,
++    },
+ }
+ 
+ pub(crate) type DiffList = Vec<Diff>;
+@@ -323,12 +328,44 @@ pub(crate) type DiffList = Vec<Diff>;
+ pub(crate) struct History {
+     pub(crate) undo_stack: Vec<DiffList>,
+     pub(crate) redo_stack: Vec<DiffList>,
++    // Bubu patch 0003: edits made between begin_group/end_group form one undo step,
++    // and the undo stack keeps at most `limit` steps (0 = no limit).
++    pub(crate) group: Option<DiffList>,
++    pub(crate) group_depth: u32,
++    pub(crate) limit: usize,
+ }
+ 
+ impl History {
+     pub fn push(&mut self, diff_list: DiffList) {
++        if diff_list.is_empty() {
++            return;
++        }
++        if self.group_depth > 0 {
++            self.group.get_or_insert_with(Vec::new).extend(diff_list);
++            return;
++        }
+         self.undo_stack.push(diff_list);
+         self.redo_stack = vec![];
++        if self.limit > 0 && self.undo_stack.len() > self.limit {
++            let extra = self.undo_stack.len() - self.limit;
++            self.undo_stack.drain(..extra);
++        }
++    }
++
++    pub fn begin_group(&mut self) {
++        self.group_depth += 1;
++    }
++
++    pub fn end_group(&mut self) {
++        if self.group_depth == 0 {
++            return;
++        }
++        self.group_depth -= 1;
++        if self.group_depth == 0 {
++            if let Some(list) = self.group.take() {
++                self.push(list);
++            }
++        }
+     }
+ 
+     pub fn undo(&mut self) -> Option<Vec<Diff>> {
+diff --git a/src/user_model/mod.rs b/src/user_model/mod.rs
+index 909b796..606829a 100644
+--- a/src/user_model/mod.rs
++++ b/src/user_model/mod.rs
+@@ -2,6 +2,7 @@
+ 
+ mod autofill;
+ mod border;
++mod bubu;
+ mod border_utils;
+ mod clipboard;
+ mod common;
+@@ -14,10 +15,12 @@ mod sequence_detector;
+ mod ui;
+ mod undo_redo;
+ 
++pub use bubu::HistoryEffect;
+ pub use common::UserModel;
+ 
+ #[cfg(test)]
+ pub use ui::SelectedView;
+ 
++pub use clipboard::Clipboard;
+ pub use clipboard::ClipboardData;
+ pub use common::BorderArea;
+diff --git a/src/user_model/undo_redo.rs b/src/user_model/undo_redo.rs
+index ba069fd..0cdf5cc 100644
+--- a/src/user_model/undo_redo.rs
++++ b/src/user_model/undo_redo.rs
+@@ -131,6 +131,7 @@ impl<'a> UserModel<'a> {
+                 } => {
+                     self.model.set_column_hidden(*sheet, *column, *old_value)?;
+                 }
++                Diff::Tag { .. } => {}
+                 Diff::SetRowHidden {
+                     sheet,
+                     row,
+@@ -695,6 +696,7 @@ impl<'a> UserModel<'a> {
+                 } => {
+                     self.model.set_column_hidden(*sheet, *column, *new_value)?;
+                 }
++                Diff::Tag { .. } => {}
+                 Diff::SetRowHidden {
+                     sheet,
+                     row,

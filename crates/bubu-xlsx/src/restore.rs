@@ -11,9 +11,11 @@ use std::io::{Cursor, Read, Write};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
+use crate::sheet_plan::{apply_plan, SheetPlan};
+
 /// Where a copied element goes in IronCalc's worksheet XML.
-#[derive(Clone, Copy, PartialEq)]
-enum Slot {
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Slot {
     /// Before `<dimension`.
     Start,
     /// Before `<cols>` / `<sheetData>`.
@@ -25,7 +27,7 @@ enum Slot {
 }
 
 /// Elements copied from the original sheet, in schema order within each slot.
-const COPIED: &[(&str, Slot)] = &[
+pub(crate) const COPIED: &[(&str, Slot)] = &[
     ("sheetPr", Slot::Start),
     ("sheetFormatPr", Slot::BeforeData),
     ("autoFilter", Slot::AfterData),
@@ -136,8 +138,11 @@ fn write_tag(out: &mut String, e: &BytesStart, empty: bool) {
     out.push_str(if empty { "/>" } else { ">" });
 }
 
+/// A copied element: where it goes, its index in `COPIED`, its XML.
+pub(crate) type Copied = Vec<(Slot, usize, String)>;
+
 /// The copied elements of one original worksheet, serialised, per slot.
-fn extract(sheet_xml: &str) -> Result<Vec<(Slot, usize, String)>, String> {
+fn extract(sheet_xml: &str) -> Result<Copied, String> {
     let mut reader = Reader::from_str(sheet_xml);
     let mut found = Vec::new();
     let mut depth = 0usize;
@@ -251,21 +256,37 @@ fn merge(saved: &str, copied: &[(Slot, usize, String)]) -> String {
 }
 
 /// Returns `saved` (an xlsx written by IronCalc) with the dropped worksheet
-/// settings of `original` put back.
-pub fn restore_dropped(original: &[u8], saved: &[u8]) -> Result<Vec<u8>, String> {
-    let mut orig = Zip::new(Cursor::new(original)).map_err(|e| e.to_string())?;
+/// settings of `original` put back and the settings Bubu changes itself (tab
+/// colour) written in. `sheets` says which original sheet each saved sheet
+/// comes from (it may have been renamed) and what to change.
+pub fn restore_dropped(
+    original: Option<&[u8]>,
+    saved: &[u8],
+    sheets: &[SheetPlan],
+) -> Result<Vec<u8>, String> {
+    let mut orig = match original {
+        Some(bytes) => Some(Zip::new(Cursor::new(bytes)).map_err(|e| e.to_string())?),
+        None => None,
+    };
     let mut new = Zip::new(Cursor::new(saved)).map_err(|e| e.to_string())?;
-    let orig_parts = sheet_parts(&mut orig)?;
+    let orig_parts = match orig.as_mut() {
+        Some(z) => sheet_parts(z)?,
+        None => HashMap::new(),
+    };
     let new_parts = sheet_parts(&mut new)?;
     let mut replaced: HashMap<String, String> = HashMap::new();
     for (name, new_path) in &new_parts {
-        let Some(orig_path) = orig_parts.get(name) else {
-            continue;
-        };
-        let Some(orig_xml) = read_part(&mut orig, orig_path)? else {
-            continue;
-        };
-        let copied = extract(&orig_xml)?;
+        let plan = sheets.iter().find(|p| &p.name == name);
+        let from = plan.map_or(Some(name), |p| p.original.as_ref());
+        let mut copied = Vec::new();
+        if let (Some(z), Some(orig_path)) = (orig.as_mut(), from.and_then(|n| orig_parts.get(n))) {
+            if let Some(orig_xml) = read_part(z, orig_path)? {
+                copied = extract(&orig_xml)?;
+            }
+        }
+        if let Some(plan) = plan {
+            apply_plan(&mut copied, plan);
+        }
         if copied.is_empty() {
             continue;
         }

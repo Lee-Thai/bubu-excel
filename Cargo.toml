@@ -35,6 +35,10 @@ opt-level = 3
 [profile.dev.package.ironcalc]
 opt-level = 3
 
+# The dependency graph and sorting are slow unoptimised on large sheets.
+[profile.dev.package.bubu-engine]
+opt-level = 3
+
 # IronCalc copied into vendor/ with Bubu's patches (docs/decisions/0006-ironcalc-vendored.md).
 [patch.crates-io]
 ironcalc_base = { path = "vendor/ironcalc_base" }

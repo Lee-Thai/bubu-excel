@@ -102,6 +102,9 @@ export interface LayoutView {
   columns: AxisView[];
   rows: AxisView[];
   merged: RangeArg[];
+  /** Rows/columns kept in place while scrolling (0 = none). */
+  frozenRows: number;
+  frozenCols: number;
 }
 
 export interface RangeArg {
@@ -113,9 +116,13 @@ export interface RangeArg {
 
 export interface SheetInfo {
   index: number;
+  /** Stays the same when the sheet is renamed or moved. */
+  id: number;
   name: string;
   /** Sheet hidden in the xlsx file: no tab is shown. */
   hidden: boolean;
+  /** Tab colour "#RRGGBB". */
+  color: string | null;
 }
 
 export interface OpenedView {
@@ -153,6 +160,25 @@ export interface StatsView {
   average: number | null;
 }
 
+/** What Paste Special pastes (must match app/src-tauri/src/clip_cmds.rs). */
+export type PasteMode = "all" | "values" | "formulas" | "formats";
+
+export interface HistoryView {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+/** AutoFilter of a sheet: the ▾ buttons go on its first row (must match data_cmds.rs). */
+export interface FilterView extends RangeArg {
+  /** Columns with criteria. */
+  filtered: number[];
+}
+
+export interface FilterValue {
+  text: string;
+  shown: boolean;
+}
+
 export interface Backend {
   sheetList(): Promise<SheetInfo[]>;
   getRange(sheet: number, range: RangeArg): Promise<RangeData>;
@@ -160,7 +186,8 @@ export interface Backend {
   cellStyle(sheet: number, row: number, col: number): Promise<CellStyle>;
   applyStyle(sheet: number, ranges: RangeArg[], patch: StylePatch): Promise<void>;
   mergeLosesData(sheet: number, range: RangeArg): Promise<boolean>;
-  mergeCells(sheet: number, range: RangeArg): Promise<void>;
+  /** Merges the range (centered if `center`), replacing merged cells inside it. */
+  mergeCells(sheet: number, range: RangeArg, center: boolean): Promise<void>;
   unmergeCells(sheet: number, range: RangeArg): Promise<void>;
   setColWidth(sheet: number, first: number, last: number, px: number): Promise<void>;
   setRowHeight(sheet: number, first: number, last: number, px: number, custom: boolean): Promise<void>;
@@ -179,6 +206,40 @@ export interface Backend {
   openWorkbook(): Promise<OpenedView | null>;
   /** Calls `cb` when the background full recalculation finishes. Returns an unsubscribe function. */
   onRecalculated(cb: (done: RecalcDone) => void): Promise<() => void>;
+  /** Copies (or cuts) the range to the system clipboard. */
+  copyRange(sheet: number, range: RangeArg, cut: boolean): Promise<void>;
+  /** Pastes the clipboard at the range; returns the pasted range, or null. */
+  pasteRange(sheet: number, range: RangeArg, mode: PasteMode): Promise<RangeArg | null>;
+  forgetCopy(): Promise<void>;
+  /** Fill handle: fills `target` (the source grown in one direction) from `source`. */
+  autoFill(sheet: number, source: RangeArg, target: RangeArg): Promise<void>;
+  /** Inserts `count` rows/columns before `at`. */
+  insertCells(sheet: number, axis: "rows" | "cols", at: number, count: number): Promise<void>;
+  deleteCells(sheet: number, axis: "rows" | "cols", at: number, count: number): Promise<void>;
+  setHidden(sheet: number, axis: "rows" | "cols", first: number, last: number, hidden: boolean): Promise<void>;
+  /** Freezes the first `rows` rows and `cols` columns (0, 0 unfreezes). */
+  setFrozen(sheet: number, rows: number, cols: number): Promise<void>;
+  /** Adds an empty sheet after `after`; returns its index. */
+  addSheet(after: number): Promise<number>;
+  /** Number of formulas in other sheets that use this sheet. */
+  sheetReferences(sheet: number): Promise<number>;
+  deleteSheet(sheet: number): Promise<void>;
+  renameSheet(sheet: number, name: string): Promise<void>;
+  moveSheet(from: number, to: number): Promise<void>;
+  setSheetHidden(sheet: number, hidden: boolean): Promise<void>;
+  setSheetColor(sheet: number, color: string | null): Promise<void>;
+  /** Sorts the data around the selection (or the selected range) by column `col`. */
+  sortRange(sheet: number, range: RangeArg, col: number, descending: boolean): Promise<void>;
+  /** Turns the AutoFilter off, or on over the data around the selection. */
+  toggleFilter(sheet: number, range: RangeArg): Promise<void>;
+  autoFilter(sheet: number): Promise<FilterView | null>;
+  filterValues(sheet: number, col: number): Promise<FilterValue[]>;
+  /** Hides rows showing `hidden` in column `col` (empty clears the column's criteria). */
+  filterColumn(sheet: number, col: number, hidden: string[]): Promise<void>;
+  historyState(): Promise<HistoryView>;
+  /** Undoes the last edit; false if there was nothing to undo. */
+  undo(): Promise<boolean>;
+  redo(): Promise<boolean>;
   /** Dev only: fills fake data to test scrolling. */
   debugFillRows(sheet: number, rows: number): Promise<void>;
 }

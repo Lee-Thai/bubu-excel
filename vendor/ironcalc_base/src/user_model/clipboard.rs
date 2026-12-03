@@ -29,15 +29,16 @@ pub type ClipboardTuple = (i32, i32, i32, i32);
 
 #[derive(Serialize, Deserialize)]
 pub struct ClipboardCell {
-    text: String,
+    pub(crate) text: String,
     is_spill: bool,
-    style: Style,
+    pub(crate) style: Style,
     // the link attached to the cell, if any (`default` keeps older clipboard
     // payloads without the field deserializable)
     #[serde(default)]
     link: Option<Link>,
 }
 
+/// Cells copied with `copy_to_clipboard` (Bubu patch 0003 exports it).
 #[derive(Serialize, Deserialize)]
 pub struct Clipboard {
     pub(crate) csv: String,

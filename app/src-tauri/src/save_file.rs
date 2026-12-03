@@ -41,8 +41,9 @@ fn save_to(state: &AppState, target: &Path) -> Result<SavedView, String> {
         .map_err(|_| "engine đang lỗi".to_string())?
         .clone();
     {
-        let engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
+        let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
         bubu_xlsx::save_workbook(&engine, original.as_deref(), target)?;
+        engine.remember_sheet_names();
     }
     *state.file.lock().map_err(|_| "engine đang lỗi".to_string())? = Some(target.to_path_buf());
     state.set_dirty(false);

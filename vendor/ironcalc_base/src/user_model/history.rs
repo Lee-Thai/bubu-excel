@@ -315,6 +315,11 @@ pub(crate) enum Diff {
         old_value: Vec<MergedCell>,
         new_value: Vec<MergedCell>,
     },
+    // Bubu patch 0003: a marker with no effect on the model. bubu-engine keeps state of its
+    // own (e.g. AutoFilter settings) per tag and restores it when the step is undone/redone.
+    Tag {
+        id: u64,
+    },
 }
 
 pub(crate) type DiffList = Vec<Diff>;
@@ -323,12 +328,44 @@ pub(crate) type DiffList = Vec<Diff>;
 pub(crate) struct History {
     pub(crate) undo_stack: Vec<DiffList>,
     pub(crate) redo_stack: Vec<DiffList>,
+    // Bubu patch 0003: edits made between begin_group/end_group form one undo step,
+    // and the undo stack keeps at most `limit` steps (0 = no limit).
+    pub(crate) group: Option<DiffList>,
+    pub(crate) group_depth: u32,
+    pub(crate) limit: usize,
 }
 
 impl History {
     pub fn push(&mut self, diff_list: DiffList) {
+        if diff_list.is_empty() {
+            return;
+        }
+        if self.group_depth > 0 {
+            self.group.get_or_insert_with(Vec::new).extend(diff_list);
+            return;
+        }
         self.undo_stack.push(diff_list);
         self.redo_stack = vec![];
+        if self.limit > 0 && self.undo_stack.len() > self.limit {
+            let extra = self.undo_stack.len() - self.limit;
+            self.undo_stack.drain(..extra);
+        }
+    }
+
+    pub fn begin_group(&mut self) {
+        self.group_depth += 1;
+    }
+
+    pub fn end_group(&mut self) {
+        if self.group_depth == 0 {
+            return;
+        }
+        self.group_depth -= 1;
+        if self.group_depth == 0 {
+            if let Some(list) = self.group.take() {
+                self.push(list);
+            }
+        }
     }
 
     pub fn undo(&mut self) -> Option<Vec<Diff>> {

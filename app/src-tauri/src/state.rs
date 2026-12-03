@@ -1,5 +1,6 @@
 //! App state: the open workbook, kept in a Mutex shared by the Tauri commands.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -11,8 +12,9 @@ pub struct AppState {
     pub engine: Mutex<Engine>,
     /// The open file (None for a new workbook).
     pub file: Mutex<Option<PathBuf>>,
-    /// Default column width/row height of each sheet of the open file (by sheet index).
-    pub defaults: Mutex<Vec<SheetDefaults>>,
+    /// Default column width/row height of each sheet of the open file, by sheet id
+    /// (stays right when sheets are added, deleted, moved or renamed).
+    pub defaults: Mutex<HashMap<u32, SheetDefaults>>,
     /// Bumped on every file open or cell edit. A background recalculation may only
     /// replace the workbook if this number has not changed since it started.
     pub generation: AtomicU64,
@@ -26,7 +28,7 @@ impl AppState {
         Ok(Self {
             engine: Mutex::new(engine),
             file: Mutex::new(None),
-            defaults: Mutex::new(Vec::new()),
+            defaults: Mutex::new(HashMap::new()),
             generation: AtomicU64::new(0),
             dirty: AtomicBool::new(false),
         })
@@ -44,11 +46,11 @@ impl AppState {
         self.dirty.store(dirty, Ordering::SeqCst);
     }
 
-    pub fn sheet_defaults(&self, sheet: u32) -> SheetDefaults {
+    pub fn sheet_defaults(&self, sheet_id: u32) -> SheetDefaults {
         self.defaults
             .lock()
             .ok()
-            .and_then(|d| d.get(sheet as usize).copied())
+            .and_then(|d| d.get(&sheet_id).copied())
             .unwrap_or_default()
     }
 }

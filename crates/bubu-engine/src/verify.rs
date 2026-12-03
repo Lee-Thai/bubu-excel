@@ -35,7 +35,7 @@ impl Engine {
     pub fn compare_with_saved(&mut self, saved: &SavedValues) -> Result<Vec<Mismatch>> {
         let skip = self
             .graph
-            .get_or_insert_with(|| DepGraph::build(&self.model))
+            .get_or_insert_with(|| DepGraph::build(self.user.get_model()))
             .time_or_random();
         let mut out = Vec::new();
         for (addr, excel) in &saved.0 {

@@ -70,7 +70,7 @@ fn edit_far_down_a_whole_column() {
 #[test]
 fn cross_sheet_and_lookup() {
     let mut e = Engine::new_empty().unwrap();
-    e.model.add_sheet("Bảng giá").unwrap();
+    e.model_mut().add_sheet("Bảng giá").unwrap();
     set(&mut e, 1, "A1", "SP01");
     set(&mut e, 1, "B1", "100");
     set(&mut e, 1, "A2", "SP02");
@@ -152,7 +152,7 @@ fn random_edits_match_full_recalc() {
         seed % n
     };
     let mut e = Engine::new_empty().unwrap();
-    e.model.add_sheet("Sổ 2").unwrap();
+    e.model_mut().add_sheet("Sổ 2").unwrap();
     let cols = ["A", "B", "C", "D", "E", "F"];
     let cell = |rand: &mut dyn FnMut(u64) -> u64| {
         let sheet = rand(2) as u32;
@@ -195,4 +195,41 @@ fn random_edits_match_full_recalc() {
         }
         recalc_and_check(&mut e);
     }
+}
+
+#[test]
+fn exact_lookups_ignore_case_and_keep_wildcards() {
+    let mut e = Engine::new_empty().unwrap();
+    let rows = ["Đỗ An", "đỗ an", "Lê*Bình", "LÊ VĂN BÌNH"];
+    for (i, name) in rows.iter().enumerate() {
+        let row = i as u32 + 1;
+        e.set_input(CellAddr::new(0, row, 1), name).unwrap();
+        e.set_input(CellAddr::new(0, row, 2), &(row * 10).to_string())
+            .unwrap();
+    }
+    let cases = [
+        // The first match wins, whatever the case.
+        ("=VLOOKUP(\"ĐỖ AN\",A1:B4,2,FALSE)", 10.0),
+        ("=VLOOKUP(\"lê văn bình\",A1:B4,2,FALSE)", 40.0),
+        ("=VLOOKUP(\"lê*bình\",A1:B4,2,FALSE)", 30.0),
+        ("=VLOOKUP(\"*văn*\",A1:B4,2,FALSE)", 40.0),
+        ("=VLOOKUP(\"lê~*bình\",A1:B4,2,FALSE)", 30.0),
+        ("=MATCH(\"LÊ*BÌNH\",A1:A4,0)", 3.0),
+        ("=IFERROR(VLOOKUP(\"đỗ\",A1:B4,2,FALSE),-1)", -1.0),
+    ];
+    for (i, (formula, _)) in cases.iter().enumerate() {
+        e.set_input(CellAddr::new(0, i as u32 + 1, 4), formula).unwrap();
+    }
+    e.recalculate();
+    for (i, (formula, expected)) in cases.iter().enumerate() {
+        let v = e.value(CellAddr::new(0, i as u32 + 1, 4)).unwrap();
+        assert_eq!(v, CellValue::Number(*expected), "{formula}");
+    }
+    e.set_input(CellAddr::new(0, 20, 4), "=HLOOKUP(\"ĐỖ AN\",A1:B4,2,FALSE)")
+        .unwrap();
+    e.recalculate();
+    assert_eq!(
+        e.value(CellAddr::new(0, 20, 4)).unwrap(),
+        CellValue::Text("đỗ an".into())
+    );
 }
