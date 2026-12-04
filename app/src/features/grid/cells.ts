@@ -7,6 +7,7 @@ import type { DrawInput, VisibleRange } from "./draw";
 import { cellRect } from "./draw";
 import { fitNumber, fitsExcel, lineHeight, ptToPx, wrapLines, EXCEL_PAD } from "./textFit";
 import { COL_HEADER_H, ROW_HEADER_W, type GridTheme } from "./theme";
+import { filterReserve } from "./filterButtons";
 
 const FILL_MARK = "\u0001";
 /** Space between the cell edge and its text (px). */
@@ -152,8 +153,13 @@ function decorate(ctx: CanvasRenderingContext2D, cell: CachedCell, x: number, ba
   if (cell.s.strike) ctx.fillRect(x, Math.round(base - px * 0.3), width, t);
 }
 
-function drawText(d: DrawInput, row: number, col: number, cell: CachedCell, rect: Rect) {
+function drawText(d: DrawInput, row: number, col: number, cell: CachedCell, full: Rect) {
   const { ctx, theme } = d;
+  // Whether a number fits (or shows ####) is decided on the whole cell, like Excel;
+  // it is then drawn left of the filter's ▾ button, squeezed if needed, so no digit is hidden.
+  const lastCol = d.merged.at(row, col)?.lastCol ?? col;
+  const reserve = filterReserve(d.filter, row, lastCol, full.w, full.h);
+  const rect = { ...full, w: Math.max(1, full.w - reserve) };
   const { font, px } = cellFont(cell, theme);
   ctx.font = font;
   ctx.fillStyle = cell.color ?? cell.s.color ?? theme.text;
@@ -181,7 +187,7 @@ function drawText(d: DrawInput, row: number, col: number, cell: CachedCell, rect
   if (cell.kind === "number") {
     const general = /^general$/i.test(cell.s.numFmt);
     const plain = cell.text.split(FILL_MARK).join("");
-    const shown = fitNumber(plain, general, px, rect.w);
+    const shown = fitNumber(plain, general, px, full.w);
     if (shown !== plain || !cell.text.includes(FILL_MARK)) {
       lines = [shown];
     } else {
@@ -213,8 +219,8 @@ function drawText(d: DrawInput, row: number, col: number, cell: CachedCell, rect
   lines.forEach((line, i) => {
     const width = ctx.measureText(line).width;
     // Excel fits numbers with Calibri's widths; squeeze if the grid font is wider.
-    const avail = rect.w - EXCEL_PAD;
-    if (cell.kind === "number" && width > avail && fitsExcel(line, px, rect.w)) {
+    const avail = Math.max(1, rect.w - EXCEL_PAD);
+    if (cell.kind === "number" && width > avail && fitsExcel(line, px, full.w)) {
       ctx.save();
       ctx.translate(x, 0);
       ctx.scale(avail / width, 1);

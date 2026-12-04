@@ -15,6 +15,15 @@ export function filterButtonRect(f: FilterView, col: number, vp: Viewport, cols:
   return { x: c.x + c.w - s - INSET, y: c.y + (c.h - s) / 2, w: s, h: s };
 }
 
+/** Width kept free at the right of a cell for its ▾ button, so the text is not hidden
+ *  under it (0 outside the filter's header row). `lastCol` is the cell's last column
+ *  (a merge's right edge), where the button sits. */
+export function filterReserve(f: FilterView | null, row: number, lastCol: number, w: number, h: number): number {
+  if (!f || row !== f.firstRow || lastCol < f.firstCol || lastCol > f.lastCol) return 0;
+  const s = Math.min(SIZE, h - INSET * 2, w - INSET * 2);
+  return s > 0 ? s + INSET : 0;
+}
+
 /** Column of the button under the point, or null. */
 export function filterButtonAt(f: FilterView | null, x: number, y: number, vp: Viewport, cols: AxisSizes, rows: AxisSizes) {
   if (!f || rows.size(f.firstRow) === 0) return null;
