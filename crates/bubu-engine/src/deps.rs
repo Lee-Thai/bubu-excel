@@ -32,8 +32,12 @@ const VOLATILE: &[&str] = &[
 /// Functions giving a different result on every calculation (date/time, random): not compared with Excel.
 const TIME_OR_RANDOM: &[&str] = &["Today", "Now", "Rand", "Randbetween"];
 
-/// A [first, last] row span in one column that a formula reads.
-type RowSpan = (i32, i32, u32);
+/// Formulas reading the same [first, last] rows of one column (`DepGraph::spans`).
+struct SpanGroup {
+    row1: i32,
+    row2: i32,
+    ids: Vec<u32>,
+}
 
 #[derive(Debug, Clone, Copy)]
 struct Rect {
@@ -59,8 +63,13 @@ pub(crate) struct DepGraph {
     ids: HashMap<Pos, u32>,
     /// Single-cell references: cell read -> formulas reading it.
     point: HashMap<Pos, Vec<u32>>,
-    /// Narrow ranges, bucketed by (sheet, column): (first row, last row, formula).
-    columns: HashMap<(u32, i32), Vec<RowSpan>>,
+    /// Narrow ranges, bucketed by (sheet, column): indexes into `spans`. Formulas
+    /// reading the same rows share one group (a ledger has thousands of
+    /// `COUNTIF($B:$B,B2)`), so a group is checked, and its formulas queued,
+    /// once per edit instead of once per changed cell.
+    columns: HashMap<(u32, i32), Vec<u32>>,
+    spans: Vec<SpanGroup>,
+    span_ids: HashMap<(u32, i32, i32, i32), u32>,
     /// Wide ranges.
     wide: Vec<(Rect, u32)>,
     /// Formulas that must always be recalculated.
@@ -114,10 +123,22 @@ impl DepGraph {
             self.point.entry((r.sheet, r.row1, r.col1)).or_default().push(id);
         } else if r.col2 - r.col1 < WIDE_COLS {
             for col in r.col1..=r.col2 {
-                self.columns
-                    .entry((r.sheet, col))
-                    .or_default()
-                    .push((r.row1, r.row2, id));
+                let key = (r.sheet, col, r.row1, r.row2);
+                let group = match self.span_ids.get(&key) {
+                    Some(&g) => g,
+                    None => {
+                        let g = self.spans.len() as u32;
+                        self.spans.push(SpanGroup {
+                            row1: r.row1,
+                            row2: r.row2,
+                            ids: Vec::new(),
+                        });
+                        self.span_ids.insert(key, g);
+                        self.columns.entry((r.sheet, col)).or_default().push(g);
+                        g
+                    }
+                };
+                self.spans[group as usize].ids.push(id);
             }
         } else {
             self.wide.push((r, id));
@@ -128,17 +149,20 @@ impl DepGraph {
         self.formulas.len()
     }
 
-    fn dependents(&self, pos: Pos, out: &mut Vec<u32>) {
+    /// The formulas reading `pos`. Span groups already in `fired` were queued
+    /// earlier in the same closure and are skipped.
+    fn dependents(&self, pos: Pos, out: &mut Vec<u32>, fired: &mut [bool]) {
         if let Some(ids) = self.point.get(&pos) {
             out.extend_from_slice(ids);
         }
-        if let Some(spans) = self.columns.get(&(pos.0, pos.2)) {
-            out.extend(
-                spans
-                    .iter()
-                    .filter(|(r1, r2, _)| (*r1..=*r2).contains(&pos.1))
-                    .map(|s| s.2),
-            );
+        if let Some(groups) = self.columns.get(&(pos.0, pos.2)) {
+            for &g in groups {
+                let span = &self.spans[g as usize];
+                if !fired[g as usize] && (span.row1..=span.row2).contains(&pos.1) {
+                    fired[g as usize] = true;
+                    out.extend_from_slice(&span.ids);
+                }
+            }
         }
         out.extend(self.wide.iter().filter(|(r, _)| r.contains(pos)).map(|w| w.1));
     }
@@ -159,6 +183,7 @@ impl DepGraph {
         let mut marked: HashSet<u32> = HashSet::new();
         let mut queue: VecDeque<Pos> = changed.iter().copied().collect();
         let mut next = Vec::new();
+        let mut fired = vec![false; self.spans.len()];
         for &id in seeds {
             if marked.insert(id) {
                 queue.push_back(self.formulas[id as usize]);
@@ -171,7 +196,7 @@ impl DepGraph {
         }
         while let Some(pos) = queue.pop_front() {
             next.clear();
-            self.dependents(pos, &mut next);
+            self.dependents(pos, &mut next, &mut fired);
             for &id in &next {
                 if marked.insert(id) {
                     queue.push_back(self.formulas[id as usize]);

@@ -8,6 +8,7 @@ use crate::{
 };
 
 use super::binary_search::binary_search_on_array;
+use super::column_index::{lookup_probe, Probe};
 use super::util::{compare_values, from_wildcard_to_regex, result_matches_regex, values_are_equal};
 
 mod address_areas;
@@ -421,6 +422,17 @@ impl<'a> Model<'a> {
         };
         let match_range = self.evaluate_node_in_context(&args[1], cell);
 
+        // Bubu patch 0006: exact match in one column, without reading the
+        // whole column into a list (a million cells for `A:A`).
+        if match_type == 0 && self.evaluation.column_index_enabled {
+            if let CalcResult::Range { left, right } = match_range {
+                if left.sheet == right.sheet && left.column == right.column && left.row != right.row
+                {
+                    return self.match_exact_in_column(&target, left, right, cell);
+                }
+            }
+        }
+
         // MATCH operates on a vector (a single row or single column). We
         // materialize the second argument, be it a range reference or an array
         // literal, into a flat list of values and then run the search on it.
@@ -566,6 +578,122 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// Bubu patch 0006: the first row of `table` whose first column matches
+    /// `lookup_value` exactly. A whole column is walked only over the sheet's
+    /// used area, and a long column is looked up in its index.
+    fn exact_row(
+        &mut self,
+        lookup_value: &CalcResult,
+        table: &LookupTable,
+        cell: CellReferenceIndex,
+    ) -> Option<usize> {
+        let matches = exact_match(lookup_value);
+        let range = match table {
+            LookupTable::Range { left, right } if self.evaluation.column_index_enabled => {
+                Some((*left, *right))
+            }
+            _ => None,
+        };
+        let Some((left, right)) = range else {
+            return (0..table.rows())
+                .find(|&row| matches(&table.get(self, row, 0, cell)))
+                .map(|row| row as usize);
+        };
+        let last =
+            match self.clip_to_used_area(left.sheet, left.row, left.column, right.row, left.column)
+            {
+                Ok((last, _)) => last,
+                Err(_) => right.row,
+            };
+        let found = match lookup_probe(lookup_value).and_then(|probe| {
+            Some((
+                probe,
+                self.column_index(left.sheet, left.column, left.row, last)?,
+            ))
+        }) {
+            Some((probe, index)) => index.first(&probe).map(|offset| offset as usize),
+            None => (0..=last - left.row)
+                .find(|&row| matches(&table.get(self, row, 0, cell)))
+                .map(|row| row as usize),
+        };
+        // The rows below the used area are empty: the first of them matches
+        // whatever matches an empty cell.
+        let first_empty = (last + 1).max(left.row);
+        found.or_else(|| {
+            (first_empty <= right.row && matches(&CalcResult::EmptyCell))
+                .then_some((first_empty - left.row) as usize)
+        })
+    }
+
+    /// Bubu patch 0006: MATCH(target, column, 0). Text is matched with
+    /// wildcards and ignoring case, anything else with `values_are_equal`, as
+    /// in the general path; only the used area is read, and a long column is
+    /// looked up in its index.
+    fn match_exact_in_column(
+        &mut self,
+        target: &CalcResult,
+        left: CellReferenceIndex,
+        right: CellReferenceIndex,
+        cell: CellReferenceIndex,
+    ) -> CalcResult {
+        let matches: Box<dyn Fn(&CalcResult) -> bool> = if let CalcResult::String(s) = target {
+            match from_wildcard_to_regex(&s.to_lowercase(), true) {
+                Ok(reg) => Box::new(move |x| result_matches_regex(x, &reg)),
+                Err(_) => Box::new(|_| false),
+            }
+        } else {
+            let target = target.clone();
+            Box::new(move |x| values_are_equal(x, &target))
+        };
+        let last =
+            match self.clip_to_used_area(left.sheet, left.row, left.column, right.row, left.column)
+            {
+                Ok((last, _)) => last,
+                Err(_) => right.row,
+            };
+        let at = |row: i32| CellReferenceIndex {
+            sheet: left.sheet,
+            row,
+            column: left.column,
+        };
+        let probe = match target {
+            CalcResult::String(s) if !s.contains(['*', '?', '~']) => {
+                Some(Probe::Text(s.to_lowercase()))
+            }
+            CalcResult::Number(f) if f.abs() >= 1.0 => Some(Probe::Number(*f)),
+            _ => None,
+        };
+        let index = probe
+            .as_ref()
+            .and_then(|_| self.column_index(left.sheet, left.column, left.row, last));
+        let found = match (probe, index) {
+            (Some(probe), Some(index)) => index
+                .candidates(&probe)
+                .into_iter()
+                .find(|&offset| {
+                    let value = self.evaluate_cell(at(left.row + offset as i32));
+                    matches(&value)
+                })
+                .map(|offset| offset as i32),
+            _ => (left.row..=last)
+                .find(|&row| {
+                    let value = self.evaluate_cell(at(row));
+                    matches(&value)
+                })
+                .map(|row| row - left.row),
+        };
+        // Below the used area every cell is empty, and MATCH never matches an
+        // empty cell (an empty target is refused before).
+        match found {
+            Some(offset) => CalcResult::Number(offset as f64 + 1.0),
+            None => CalcResult::Error {
+                error: Error::NA,
+                origin: cell,
+                message: "Not found".to_string(),
+            },
+        }
+    }
+
     /// VLOOKUP(lookup_value, table_array, row_index, [is_sorted])
     /// We look for `lookup_value` in the first column of table array
     /// We return the value in column `column_index` of the same row in `table_array`
@@ -624,10 +752,7 @@ impl<'a> Model<'a> {
             let search_vector = table.first_column(self, cell);
             lookup_index(&lookup_value, &search_vector, true)
         } else {
-            let matches = exact_match(&lookup_value);
-            (0..table.rows())
-                .find(|&row| matches(&table.get(self, row, 0, cell)))
-                .map(|row| row as usize)
+            self.exact_row(&lookup_value, &table, cell)
         };
         match found {
             Some(row) => table.get(self, row as i32, column_index - 1, cell),

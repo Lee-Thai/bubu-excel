@@ -290,6 +290,8 @@ mod tests_format;
 #[cfg(test)]
 mod tests_history;
 #[cfg(test)]
+mod tests_index;
+#[cfg(test)]
 mod tests_problem;
 #[cfg(test)]
 mod tests_recalc;

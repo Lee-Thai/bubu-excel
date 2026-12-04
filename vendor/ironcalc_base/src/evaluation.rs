@@ -46,6 +46,7 @@ use crate::calc_result::CalcResult;
 use crate::constants::{LAST_COLUMN, LAST_ROW};
 use crate::expressions::token::Error;
 use crate::expressions::types::CellReferenceIndex;
+use crate::functions::column_index::{ColumnIndex, ColumnKey};
 use crate::model::Model;
 use crate::types::{ArrayKind, Cell, Worksheet};
 
@@ -425,6 +426,13 @@ pub(crate) struct Evaluation {
     /// restart, the cells stay on `stack`, still `Evaluating`, to be run again
     /// from the top once the recursion has unwound.
     pub(crate) unwinding: bool,
+    /// Bubu patch 0006: column indexes built in the current pass (`column_index`).
+    pub(crate) column_indexes: HashMap<ColumnKey, Arc<ColumnIndex>>,
+    /// Bubu patch 0006: whether column indexes may be used.
+    pub(crate) column_index_enabled: bool,
+    /// Bubu patch 0006: last used row and column of the sheets measured in the
+    /// current pass (`used_area`).
+    pub(crate) used_areas: HashMap<u32, (i32, i32)>,
 }
 
 /// How deep the recursion may go when nobody has said otherwise, in formulas
@@ -476,6 +484,9 @@ impl Default for Evaluation {
             max_stack: DEFAULT_MAX_STACK,
             stack_base: 0,
             unwinding: false,
+            column_indexes: HashMap::new(),
+            column_index_enabled: true,
+            used_areas: HashMap::new(),
         }
     }
 }
@@ -557,6 +568,8 @@ impl<'a> Model<'a> {
         state.restart = None;
         state.depth = 0;
         state.unwinding = false;
+        state.column_indexes.clear();
+        state.used_areas.clear();
         state.circular.clear();
         state.in_pass = true;
         state.track_seen = false;
@@ -579,6 +592,8 @@ impl<'a> Model<'a> {
         let abandoned = self.evaluation.restart.take().is_some();
         self.evaluation.in_pass = false;
         self.evaluation.root = None;
+        self.evaluation.column_indexes.clear();
+        self.evaluation.used_areas.clear();
         if abandoned {
             self.evaluate();
             return false;
@@ -750,6 +765,8 @@ impl<'a> Model<'a> {
         state.restart = None;
         state.depth = 0;
         state.unwinding = false;
+        state.column_indexes.clear();
+        state.used_areas.clear();
         state.circular = circular_anchors.iter().copied().collect();
         state.in_pass = true;
         // dynamic links (HYPERLINK) are rebuilt on every evaluation
@@ -770,6 +787,8 @@ impl<'a> Model<'a> {
         }
         self.evaluation.in_pass = false;
         self.evaluation.root = None;
+        self.evaluation.column_indexes.clear();
+        self.evaluation.used_areas.clear();
         restart
     }
 
@@ -1086,7 +1105,11 @@ impl<'a> Model<'a> {
         row2: i32,
         column2: i32,
     ) {
-        if !self.evaluation.in_pass || !self.evaluation.track_seen || row1 > row2 || column1 > column2 {
+        if !self.evaluation.in_pass
+            || !self.evaluation.track_seen
+            || row1 > row2
+            || column1 > column2
+        {
             return;
         }
         if let Some(root) = self.evaluation.root {
@@ -1120,17 +1143,9 @@ impl<'a> Model<'a> {
         if !whole_rows && !whole_columns {
             return Ok((row2, column2));
         }
-        let dimension = self
-            .workbook
-            .worksheet(sheet)
-            .map_err(|_| format!("Invalid worksheet index: '{sheet}'"))?
-            .dimension();
-        let last_row = if whole_rows { dimension.max_row } else { row2 };
-        let last_column = if whole_columns {
-            dimension.max_column
-        } else {
-            column2
-        };
+        let (max_row, max_column) = self.used_area(sheet)?;
+        let last_row = if whole_rows { max_row } else { row2 };
+        let last_column = if whole_columns { max_column } else { column2 };
         // The remainder: the rows below the used area over the whole width,
         // and the columns beyond it within the rows that are walked.
         self.record_seen_empty_range(sheet, last_row + 1, column1, row2, column2);

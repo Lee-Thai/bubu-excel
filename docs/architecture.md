@@ -7,7 +7,7 @@
 | bubu-format | Định dạng số, ngày, tiền (kế toán, ₫, [Red], dd/mm/yyyy, custom) | model |
 | bubu-vi | So khớp và sắp xếp tiếng Việt, bỏ dấu khi tìm | không |
 | bubu-engine | Bọc IronCalc (UserModel: undo/redo, decisions/0009), tính lại tăng dần, đồ thị phụ thuộc, copy/paste, chèn/xoá hàng cột, sheet, sắp xếp, AutoFilter | model, vi |
-| bubu-functions | Hàm bổ sung ngoài IronCalc, mỗi nhóm một file (math, text, date, lookup, logic) | engine, vi |
+| bubu-functions | Bảng test hàm: công thức trên dữ liệu giả và kết quả Excel, mỗi nhóm hàm một file (decisions/0016) | model, engine |
 | bubu-xlsx | Đọc ghi xlsx, tiền tố _xlfn., ô gộp, sheet ẩn, autofilter, freeze panes; khi lưu chép lại phần IronCalc bỏ mất (decisions/0008) | model, engine |
 | bubu-cli | Công cụ so từng ô với LibreOffice | tất cả |
 | app/src-tauri | Lệnh Tauri (set_cell, get_range, open, save...), menu, tự lưu | tất cả crate |

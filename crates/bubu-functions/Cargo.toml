@@ -1,6 +1,6 @@
 [package]
 name = "bubu-functions"
-description = "Hàm bổ sung ngoài IronCalc"
+description = "Bảng test hàm: công thức trên dữ liệu giả và kết quả Excel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +8,4 @@ publish.workspace = true
 
 [dependencies]
 bubu-engine.workspace = true
-bubu-vi.workspace = true
+bubu-model.workspace = true

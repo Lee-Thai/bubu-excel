@@ -1225,10 +1225,24 @@ impl<'a> Model<'a> {
     }
 
     // VALUETOTEXT(value)
+    /// VALUETOTEXT(value, [format]): format 0 (concise, the default) or 1
+    /// (strict: text in quotes, inner quotes doubled). Bubu: the format
+    /// argument was not accepted.
     pub(crate) fn fn_valuetotext(&mut self, args: &[Node], cell: CellReferenceIndex) -> CalcResult {
-        if args.len() != 1 {
+        if args.is_empty() || args.len() > 2 {
             return CalcResult::new_args_number_error(cell);
         }
+        let strict = if args.len() == 2 {
+            match self.get_number(&args[1], cell) {
+                Ok(f) if f.trunc() == 0.0 => false,
+                Ok(f) if f.trunc() == 1.0 => true,
+                Ok(_) => return CalcResult::new_error(Error::VALUE, cell, "Invalid format".to_string()),
+                Err(e) => return e,
+            }
+        } else {
+            false
+        };
+        let is_text = matches!(self.evaluate_node_in_context(&args[0], cell), CalcResult::String(_));
         let text = match self.get_string(&args[0], cell) {
             Ok(s) => s,
             Err(error) => match error {
@@ -1236,6 +1250,9 @@ impl<'a> Model<'a> {
                 _ => "".to_string(),
             },
         };
+        if strict && is_text {
+            return CalcResult::String(format!("\"{}\"", text.replace('"', "\"\"")));
+        }
         CalcResult::String(text)
     }
 }

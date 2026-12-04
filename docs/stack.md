@@ -14,10 +14,9 @@ Trạng thái: đề xuất. Chốt hoặc đổi sau Sprint 0 (engine) và Spri
 | zip, quick-xml | Chép lại phần xlsx IronCalc bỏ mất khi lưu (autoFilter, in ấn, màu tab...) | Nhẹ, Rust thuần, xem decisions/0008 | bubu-xlsx |
 | serde, serde_json | Truyền dữ liệu Rust <-> giao diện | Chuẩn của Tauri | app/src-tauri; serde ở bubu-model (kiểu định dạng ô) |
 | unicode-normalization | Bỏ dấu tiếng Việt khi tìm kiếm (chưa dùng; sắp xếp ở Sprint 4 dùng bảng chữ riêng, decisions/0011) | Chuẩn hoá NFC/NFD đúng | bubu-vi |
-| chrono | Ngày giờ (TODAY, DATE, EOMONTH, DATEDIF) | Phổ biến, đầy đủ | bubu-functions |
 | csv | Xuất CSV (UTF-8 có BOM) | Nhẹ | app/src-tauri |
 | thiserror | Định nghĩa lỗi | Gọn, rõ | mọi crate |
-| criterion | Đo hiệu năng | Dùng ở Sprint 6 | dev-dependency |
+| criterion | Đo hiệu năng | Chưa dùng: Sprint 6 đo bằng `bubu-cli recalc` và file giả `perf_book` (docs/perf.md) | — |
 | PDF | Xuất PDF giữ font tiếng Việt | Chưa chốt: in từ webview hoặc thư viện như printpdf. Quyết ở Sprint 8 | app |
 
 ## Frontend
