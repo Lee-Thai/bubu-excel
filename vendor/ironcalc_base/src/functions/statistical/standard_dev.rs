@@ -310,9 +310,26 @@ impl<'a> Model<'a> {
                     }
                 }
                 error @ CalcResult::Error { .. } => return error,
-                _ => {
-                    // ignore non-numeric for now
+                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
+                // and text that reads as a number its value, like Excel; other
+                // text is #VALUE!.
+                CalcResult::Boolean(value) => {
+                    let val = if value { 1.0 } else { 0.0 };
+                    accumulate(&mut sum, &mut sumsq, &mut count, val);
                 }
+                CalcResult::String(text) => {
+                    match crate::number_format::parse_finite_number(&text) {
+                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
+                        None => {
+                            return CalcResult::new_error(
+                                Error::VALUE,
+                                cell,
+                                "Text is not a number".to_string(),
+                            )
+                        }
+                    }
+                }
+                _ => {}
             }
         }
 
@@ -424,9 +441,26 @@ impl<'a> Model<'a> {
                     }
                 }
                 error @ CalcResult::Error { .. } => return error,
-                _ => {
-                    // ignore non-numeric for now
+                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
+                // and text that reads as a number its value, like Excel; other
+                // text is #VALUE!.
+                CalcResult::Boolean(value) => {
+                    let val = if value { 1.0 } else { 0.0 };
+                    accumulate(&mut sum, &mut sumsq, &mut count, val);
                 }
+                CalcResult::String(text) => {
+                    match crate::number_format::parse_finite_number(&text) {
+                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
+                        None => {
+                            return CalcResult::new_error(
+                                Error::VALUE,
+                                cell,
+                                "Text is not a number".to_string(),
+                            )
+                        }
+                    }
+                }
+                _ => {}
             }
         }
 

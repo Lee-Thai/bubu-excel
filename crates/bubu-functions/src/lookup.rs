@@ -1,0 +1,41 @@
+//! Lookup and reference functions.
+use crate::{c, lo_differs, Case};
+
+pub const CASES: &[Case] = &[
+    c("=VLOOKUP(\"nho\",C1:D10,2,FALSE)", "45474"),
+    c("=VLOOKUP(\"NHO\",C1:D10,2,0)", "45474"),
+    c("=VLOOKUP(\"ch*\",C1:D10,2,0)", "45383"),
+    c("=VLOOKUP(\"xoài\",C1:D10,2,0)", "#N/A"),
+    c("=VLOOKUP(5.5,{1,\"a\";5,\"b\";9,\"c\"},2,TRUE)", "\"b\""),
+    // LibreOffice: #VALUE!
+    lo_differs("=VLOOKUP(\"táo\",C1:D10,3,0)", "#REF!"),
+    c("=HLOOKUP(\"Vùng\",H1:J7,3,FALSE)", "\"Nam\""),
+    c("=LOOKUP(6.5,{1,3,5,7},{10,20,30,40})", "30"),
+    c("=LOOKUP(4,{1,3,5},{\"a\",\"b\",\"c\"})", "\"b\""),
+    c("=MATCH(9,A1:A10,0)", "4"),
+    c("=MATCH(\"cam\",C1:C10,0)", "2"),
+    c("=MATCH(4,{1,3,5,7},1)", "2"),
+    c("=MATCH(4,{7,5,3,1},-1)", "2"),
+    c("=INDEX(A1:C10,4,3)", "\"chuối\""),
+    c("=INDEX(A1:A10,MATCH(\"nho\",C1:C10,0))", "1"),
+    c("=CHOOSE(2,\"a\",\"b\",\"c\")", "\"b\""),
+    c("=XLOOKUP(\"nho\",C1:C10,A1:A10)", "1"),
+    c("=XLOOKUP(\"xoài\",C1:C10,A1:A10,\"không có\")", "\"không có\""),
+    c("=XLOOKUP(\"táo\",C1:C10,A1:A10,,0,-1)", "10"),
+    c("=XLOOKUP(6.5,A1:A10,C1:C10,,1)", "\"cam\""),
+    c("=XMATCH(\"cam\",C1:C10)", "2"),
+    c("=XMATCH(6.5,{1,3,5,7},-1)", "3"),
+    c("=ADDRESS(3,4)", "\"$D$3\""),
+    c("=ADDRESS(3,4,4)", "\"D3\""),
+    c("=AREAS(A1:B3)", "1"),
+    c("=COLUMN(D5)", "4"),
+    c("=COLUMNS(A1:D1)", "4"),
+    c("=ROW(B7)", "7"),
+    c("=ROWS(A1:A10)", "10"),
+    c("=SUM(OFFSET(A1,1,0,3,1))", "18"),
+    c("=INDIRECT(\"C\"&2)", "\"cam\""),
+    c("=INDEX(TRANSPOSE(A1:A3),1,2)", "7"),
+    // LibreOffice writes TRUE()
+    lo_differs("=FORMULATEXT(F1)", "\"=AND(TRUE,1>0,A1=3)\""),
+    c("=HYPERLINK(\"https://example.com\",\"liên kết\")", "\"liên kết\""),
+];

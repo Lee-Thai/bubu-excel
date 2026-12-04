@@ -92,6 +92,30 @@ impl<'a> Model<'a> {
             fn_criteria.push(build_criteria(criterion, self.locale));
         }
 
+        // Bubu patch 0006: check only the rows an index says can match.
+        let height = ranges[0].right.row - ranges[0].left.row + 1;
+        if let Some(candidates) = self.criteria_candidates(ranges, &criteria, height) {
+            let mut total = 0.0;
+            for offset in candidates {
+                let offset = offset as i32;
+                let all = ranges
+                    .iter()
+                    .zip(fn_criteria.iter())
+                    .all(|(range, fn_criterion)| {
+                        let value = self.evaluate_cell(CellReferenceIndex {
+                            sheet: range.left.sheet,
+                            row: range.left.row + offset,
+                            column: range.left.column,
+                        });
+                        fn_criterion(&value)
+                    });
+                if all {
+                    total += 1.0;
+                }
+            }
+            return CalcResult::Number(total);
+        }
+
         let mut total = 0.0;
         let first_range = &ranges[0];
         let left_row = first_range.left.row;
@@ -99,18 +123,10 @@ impl<'a> Model<'a> {
         let right_row = first_range.right.row;
         let right_column = first_range.right.column;
 
-        let dimension = match self.workbook.worksheet(first_range.left.sheet) {
-            Ok(s) => s.dimension(),
-            Err(_) => {
-                return CalcResult::new_error(
-                    Error::ERROR,
-                    cell,
-                    format!("Invalid worksheet index: '{}'", first_range.left.sheet),
-                )
-            }
+        let (max_row, max_column) = match self.used_area(first_range.left.sheet) {
+            Ok(area) => area,
+            Err(message) => return CalcResult::new_error(Error::ERROR, cell, message),
         };
-        let max_row = dimension.max_row;
-        let max_column = dimension.max_column;
 
         let open_row = left_row == 1 && right_row == LAST_ROW;
         let open_column = left_column == 1 && right_column == LAST_COLUMN;
@@ -264,7 +280,14 @@ impl<'a> Model<'a> {
             fn_criteria.push(build_criteria(criterion, self.locale));
         }
 
-        self.run_ifs(&sum_range, ranges.as_slice(), &fn_criteria, cell, apply)
+        self.run_ifs(
+            &sum_range,
+            ranges.as_slice(),
+            &criteria,
+            &fn_criteria,
+            cell,
+            apply,
+        )
     }
 
     /// Walks `sum_range` and applies `apply` to every numeric cell whose parallel
@@ -276,6 +299,7 @@ impl<'a> Model<'a> {
         &mut self,
         sum_range: &Range,
         ranges: &[Range],
+        criteria: &[CalcResult],
         fn_criteria: &[Criterion<'_>],
         cell: CellReferenceIndex,
         mut apply: F,
@@ -300,6 +324,45 @@ impl<'a> Model<'a> {
                 right_column = c;
             }
             Err(message) => return Err(CalcResult::new_error(Error::ERROR, cell, message)),
+        }
+
+        // Bubu patch 0006: with one-column ranges, visit only the rows an index
+        // says can match, in the same order the walk would.
+        if left_column == right_column {
+            let height = sum_range.right.row - left_row + 1;
+            if let Some(candidates) = self.criteria_candidates(ranges, criteria, height) {
+                for offset in candidates {
+                    let offset = offset as i32;
+                    if left_row + offset > right_row {
+                        // Below the used area of the sum range: nothing to add.
+                        break;
+                    }
+                    let all = ranges
+                        .iter()
+                        .zip(fn_criteria.iter())
+                        .all(|(range, fn_criterion)| {
+                            let value = self.evaluate_cell(CellReferenceIndex {
+                                sheet: range.left.sheet,
+                                row: range.left.row + offset,
+                                column: range.left.column,
+                            });
+                            fn_criterion(&value)
+                        });
+                    if all {
+                        let v = self.evaluate_cell(CellReferenceIndex {
+                            sheet: sum_range.left.sheet,
+                            row: left_row + offset,
+                            column: left_column,
+                        });
+                        match v {
+                            CalcResult::Number(n) => apply(n),
+                            CalcResult::Error { .. } => return Err(v),
+                            _ => {}
+                        }
+                    }
+                }
+                return Ok(());
+            }
         }
 
         for row in left_row..right_row + 1 {
@@ -434,6 +497,7 @@ impl<'a> Model<'a> {
                 let node = match self.run_ifs(
                     &sum_range,
                     std::slice::from_ref(&criteria_range),
+                    std::slice::from_ref(criterion),
                     &fn_criteria,
                     cell,
                     |v| total += v,
