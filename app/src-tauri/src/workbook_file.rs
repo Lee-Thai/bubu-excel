@@ -91,6 +91,22 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
     };
+    load(app, &state, path).await.map(Some)
+}
+
+/// Opens the file at `path` (a file double-clicked in Finder/Explorer, see file_assoc.rs).
+#[tauri::command]
+pub async fn open_workbook_at(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<OpenedView, String> {
+    load(app, &state, PathBuf::from(path)).await
+}
+
+/// Loads the file and makes it the open workbook. On failure the open workbook is kept
+/// and the file is left untouched (it is only read).
+async fn load(app: AppHandle, state: &AppState, path: PathBuf) -> Result<OpenedView, String> {
     let (loaded, defaults) = {
         let path = path.clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -101,13 +117,13 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
         .await
         .map_err(|e| e.to_string())??
     };
-    let generation = install(&state, loaded, &path)?;
+    let generation = install(state, loaded, &path)?;
     *state.defaults.lock().map_err(|_| "engine đang lỗi".to_string())? = defaults;
     state.set_dirty(false);
     recalc_in_background(app, path.clone(), generation);
-    Ok(Some(OpenedView {
+    Ok(OpenedView {
         file_name: file_name(&path),
-    }))
+    })
 }
 
 /// Default column width/row height of each sheet (by sheet id), read from the file (IronCalc does not keep them).

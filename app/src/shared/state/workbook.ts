@@ -1,8 +1,11 @@
 // UI state shared by the grid, formula bar, sheet tabs and status bar.
 import { create } from "zustand";
 import { backend } from "../api/backend";
-import type { RangeArg, RecalcDone, SavedView, SheetInfo } from "../api/types";
+import type { OpenedView, RangeArg, RecalcDone, SavedView, SheetInfo } from "../api/types";
+import { vi } from "../i18n/vi";
+import { a1 } from "../address";
 import { single, type Pos, type Selection } from "./selection";
+import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed } from "./workbookAlerts";
 
 /** type: started by typing (arrow keys commit and move);
  *  edit: F2 or double-click (arrow keys move the text caret);
@@ -44,6 +47,8 @@ interface WorkbookState {
   loadSheets(): Promise<void>;
   /** Open-xlsx dialog. */
   openFile(): Promise<void>;
+  /** Opens the workbook at `path` (double-clicked in Finder/Explorer). */
+  openPath(path: string): Promise<void>;
   /** The background recalculation finished: reload the data. */
   recalculated(done: RecalcDone): void;
   /** Switches sheet, selects the cell and scrolls to it. */
@@ -79,10 +84,60 @@ async function save(get: Get, set: Set, run: () => Promise<SavedView | null>) {
     const saved = await run();
     if (saved) set({ fileName: saved.fileName, dirty: false });
   } catch (e) {
-    get().reportError(e);
-  } finally {
+    console.error(e);
     set({ busy: get().busy === "saving" ? (before === "recalculating" ? before : null) : get().busy });
+    if (await saveFailed()) await get().saveFileAs();
+    return;
   }
+  set({ busy: get().busy === "saving" ? (before === "recalculating" ? before : null) : get().busy });
+}
+
+/** Opens a workbook (dialog or path), asking first to save unsaved changes. */
+async function open(get: Get, set: Set, run: () => Promise<OpenedView | null>) {
+  if (get().busy === "opening") return;
+  if (get().editing) await get().commitEdit(null);
+  if (get().dirty && !(await saveOrDiscard(get))) return;
+  set({ busy: "opening" });
+  try {
+    const opened = await run();
+    if (!opened) {
+      set({ busy: null });
+      return;
+    }
+    const sheets = await backend.sheetList();
+    // A small file can finish its background recalculation before we get here:
+    // recalculated() then already cleared "opening", so keep its result.
+    const recalcDone = get().busy !== "opening";
+    set({
+      fileName: opened.fileName,
+      sheets,
+      book: get().book + 1,
+      sheet: firstVisibleSheet(sheets),
+      selection: single({ row: 1, col: 1 }),
+      editing: null,
+      busy: recalcDone ? null : "recalculating",
+      check: recalcDone ? get().check : null,
+      dirty: false,
+      copied: null,
+    });
+    get().dataChanged();
+    get().layoutChanged();
+  } catch (e) {
+    console.error(e);
+    set({ busy: null });
+    await openFailed();
+  }
+}
+
+/** "Lưu thay đổi trước khi đóng?" before the open workbook is replaced or closed.
+ *  Resolves true to go on (saved, or the user chose not to save). */
+export async function saveOrDiscard(get: Get): Promise<boolean> {
+  const answer = await askSaveChanges(get().fileName ?? vi.untitled);
+  if (answer === "discard") return true;
+  if (answer !== "save") return false;
+  await get().saveFile();
+  // Still unsaved: Save As was cancelled or saving failed.
+  return !get().dirty;
 }
 
 async function refreshHistory(set: Set) {
@@ -144,37 +199,10 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     }
   },
   async openFile() {
-    if (get().busy === "opening") return;
-    if (get().editing) await get().commitEdit(null);
-    set({ busy: "opening" });
-    try {
-      const opened = await backend.openWorkbook();
-      if (!opened) {
-        set({ busy: null });
-        return;
-      }
-      const sheets = await backend.sheetList();
-      // A small file can finish its background recalculation before we get here:
-      // recalculated() then already cleared "opening", so keep its result.
-      const recalcDone = get().busy !== "opening";
-      set({
-        fileName: opened.fileName,
-        sheets,
-        book: get().book + 1,
-        sheet: firstVisibleSheet(sheets),
-        selection: single({ row: 1, col: 1 }),
-        editing: null,
-        busy: recalcDone ? null : "recalculating",
-        check: recalcDone ? get().check : null,
-        dirty: false,
-        copied: null,
-      });
-      get().dataChanged();
-      get().layoutChanged();
-    } catch (e) {
-      set({ busy: null });
-      get().reportError(e);
-    }
+    await open(get, set, () => backend.openWorkbook());
+  },
+  async openPath(path) {
+    await open(get, set, () => backend.openWorkbookAt(path));
   },
   recalculated(done) {
     set({ busy: null, check: done.checked ? done : null });
@@ -215,10 +243,19 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
       set({ copied: null });
       if (copied.cut) void backend.forgetCopy();
     }
+    const text = editing.text.normalize("NFC");
     try {
-      await backend.setCell(sheet, editing.row, editing.col, editing.text.normalize("NFC"));
+      const issue = await backend.setCell(sheet, editing.row, editing.col, text);
+      if (issue && issue.kind !== "circular") {
+        // Not written: stay on the cell and, like Excel, offer to go back and fix the formula.
+        const fix = await formulaRefused(issue, text);
+        if (get().sheet !== sheet) return;
+        set({ selection: single({ row: editing.row, col: editing.col }), ...(fix ? { editing: { ...editing, text, source: "edit" as const } } : {}) });
+        return;
+      }
       set({ dirty: true });
       get().dataChanged();
+      if (issue && (await circularWarning(a1(editing.row, editing.col), text))) get().goToCell(sheet, editing.row, editing.col);
     } catch (e) {
       get().reportError(e);
     }
@@ -244,8 +281,9 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     await save(get, set, () => backend.saveWorkbookAs());
   },
   reportError(e) {
-    // The error dialog comes in Sprint 5; log to the console for now.
     console.error(e);
-    set({ error: e instanceof Error ? e.message : String(e) });
+    const message = e instanceof Error ? e.message : String(e);
+    set({ error: message });
+    void errorAlert(message);
   },
 }));

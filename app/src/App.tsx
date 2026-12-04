@@ -11,6 +11,9 @@ import { Grid } from "./features/grid/Grid";
 import { SheetTabs } from "./features/sheet-tabs/SheetTabs";
 import { StatusBar } from "./features/status-bar/StatusBar";
 import { FormatDialog } from "./features/format/FormatDialog";
+import { AlertDialog } from "./features/alerts/AlertDialog";
+import { confirmClose } from "./features/alerts/closePrompt";
+import { useAlerts } from "./shared/state/alerts";
 import { ContextMenu } from "./features/context-menu/ContextMenu";
 import { FilterPopup } from "./features/data/FilterPopup";
 import { toggleFilter } from "./features/data/actions";
@@ -32,6 +35,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       // Small text fields (sheet rename, filter search) handle their own keys.
       if (e.target instanceof HTMLElement && e.target.closest("[data-own-keys]")) return;
+      // An alert dialog takes every key while it is open.
+      if (useAlerts.getState().current) return;
       const mod = isMac ? e.metaKey : e.ctrlKey;
       const st = useWorkbook.getState();
       if (e.key === "Escape" && !st.editing && st.copied) {
@@ -68,6 +73,23 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // A workbook double-clicked in Finder/Explorer: at launch, or later (macOS).
+  useEffect(() => {
+    const openPending = async () => {
+      const path = await backend.takePendingOpen();
+      if (path) await useWorkbook.getState().openPath(path);
+    };
+    void openPending();
+    const off = backend.onOpenFile(() => void openPending());
+    return () => void off.then((f) => f());
+  }, []);
+
+  // Closing the window or quitting with unsaved changes.
+  useEffect(() => {
+    const off = backend.onCloseRequested(() => void confirmClose());
+    return () => void off.then((f) => f());
+  }, []);
+
   // The background full recalculation after opening a file has finished.
   useEffect(() => {
     const off = backend.onRecalculated((done) => useWorkbook.getState().recalculated(done));
@@ -86,6 +108,7 @@ export default function App() {
       <FormatDialog />
       <ContextMenu />
       <FilterPopup />
+      <AlertDialog />
     </div>
   );
 }

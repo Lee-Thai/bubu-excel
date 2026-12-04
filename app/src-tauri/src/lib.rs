@@ -2,9 +2,11 @@
 
 mod ask;
 mod clip_cmds;
+mod close;
 mod commands;
 mod data_cmds;
 mod edit_cmds;
+mod file_assoc;
 mod format_cmds;
 mod save_file;
 mod sheet_cmds;
@@ -19,9 +21,18 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(state)
+        .manage(file_assoc::from_command_line())
+        .setup(|app| Ok(close::setup(app)?))
+        .on_window_event(close::on_window_event)
         .invoke_handler(handlers())
-        .run(tauri::generate_context!())
-        .expect("không khởi động được ứng dụng");
+        .build(tauri::generate_context!())
+        .expect("không khởi động được ứng dụng")
+        .run(|_app, _event| {
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                file_assoc::opened(_app, urls);
+            }
+        });
 }
 
 /// Commands of every build; debug builds add test-only ones.
@@ -35,9 +46,12 @@ macro_rules! handlers_with {
             commands::clear_ranges,
             commands::selection_stats,
             workbook_file::open_workbook,
+            workbook_file::open_workbook_at,
+            file_assoc::take_pending_open,
             save_file::save_workbook,
             save_file::save_workbook_as,
             ask::ask_confirm,
+            close::quit_app,
             format_cmds::sheet_layout,
             format_cmds::cell_style,
             format_cmds::apply_style,

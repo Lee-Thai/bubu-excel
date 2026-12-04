@@ -274,6 +274,7 @@ dependencies = [
  "bubu-vi",
  "bubu-xlsx",
  "calamine",
+ "rust_xlsxwriter",
 ]
 
 [[package]]

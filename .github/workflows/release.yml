@@ -1,0 +1,83 @@
+name: Release
+
+# Builds the installers: .dmg for Mac M1 (aarch64) and .exe (NSIS) for Windows x64.
+# - Tag v* (e.g. v0.1.0): builds and attaches both to a draft GitHub release to check before publishing.
+# - Pull request touching packaging, or run by hand: builds only, installers kept as workflow artifacts.
+# Only the source code is built: no user files or fixtures/ are ever involved (see CLAUDE.md).
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - app/src-tauri/tauri.conf.json
+      - app/src-tauri/icons/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS aarch64 (.dmg)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+            files: target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          - name: Windows x64 (.exe)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+            files: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Cài gói frontend
+        working-directory: app
+        run: npm ci
+
+      # beforeBuildCommand in tauri.conf.json builds the frontend first.
+      - name: Đóng gói
+        working-directory: app
+        run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Lưu bản cài (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubu-excel-${{ matrix.target }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Đính vào bản phát hành nháp
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: Bubu Excel ${{ github.ref_name }}
+          files: ${{ matrix.files }}
