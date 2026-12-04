@@ -28,7 +28,7 @@ Patch `vendor/patches/0006-column-index-for-lookups-and-criteria.patch` (file m�
 ## Kiểm chứng
 - `crates/bubu-engine/src/tests_index.rs`: 300 hàng dữ liệu giả trộn chữ hoa/thường, chữ có dấu, số, "12" dạng chữ, 0,1+0,2, 1−2⁻⁵³, TRUE, #DIV/0!, "", ô trống. 264 công thức VLOOKUP, HLOOKUP, MATCH, INDEX/MATCH, COUNTIF, COUNTIFS, SUMIF, SUMIFS, AVERAGEIF với 22 kiểu giá trị tìm. So từng ô giữa bật và tắt patch, cả khi tính lại toàn bộ lẫn khi sửa ô: 0 ô lệch. Cố tình làm hỏng chỉ mục thì test báo 38 ô lệch.
 - 2 file mẫu thật: 0 ô lệch so với giá trị Excel lưu sẵn, so với tính lại toàn bộ và so với LibreOffice (trừ 4 ô LibreOffice tính khác Excel, đã biết từ 0002).
-- Bộ test của IronCalc: mọi test đạt, trừ `a_whole_column_read_records_one_rectangle`, test này đã lỗi từ patch 0001.
+- Bộ test của IronCalc: mọi test đạt.
 
 ## Kết quả
 Xem docs/perf.md.
