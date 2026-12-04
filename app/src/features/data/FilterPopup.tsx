@@ -7,6 +7,7 @@ import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
 import { filterColumn, sortSelection } from "./actions";
 import "./FilterPopup.css";
+import { textMatcher } from "./search";
 
 interface PopupState {
   /** `row` is the filter's header row. */
@@ -73,8 +74,8 @@ function Popup({ row, col, x, y }: { row: number; col: number; x: number; y: num
   }, [x, y, values]);
 
   const visible = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("vi");
-    return (values ?? []).filter((v) => !q || v.text.toLocaleLowerCase("vi").includes(q));
+    const matches = textMatcher(search);
+    return (values ?? []).filter((v) => matches(v.text));
   }, [values, search]);
   const allOn = visible.every((v) => shown.has(v.text));
 

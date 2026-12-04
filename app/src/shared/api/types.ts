@@ -131,6 +131,9 @@ export interface OpenedView {
 
 export type SavedView = OpenedView;
 
+/** Why a typed formula was refused (syntax, missingSheet) or a warning after writing it (circular). */
+export type FormulaIssue = { kind: "syntax" } | { kind: "missingSheet"; sheet: string } | { kind: "circular" };
+
 export interface ValueView {
   kind: "empty" | "number" | "text" | "bool" | "error";
   text: string;
@@ -199,13 +202,22 @@ export interface Backend {
   /** Native OK/cancel question; true when the user picks OK. */
   askConfirm(message: string, ok: string, cancel: string): Promise<boolean>;
   getCellInput(sheet: number, row: number, col: number): Promise<string>;
-  setCell(sheet: number, row: number, col: number, input: string): Promise<void>;
+  setCell(sheet: number, row: number, col: number, input: string): Promise<FormulaIssue | null>;
   clearRanges(sheet: number, ranges: RangeArg[]): Promise<void>;
   selectionStats(sheet: number, ranges: RangeArg[]): Promise<StatsView>;
   /** Shows the xlsx file dialog and opens the file; null if cancelled. */
   openWorkbook(): Promise<OpenedView | null>;
+  /** Opens the workbook at `path` (a file double-clicked in Finder/Explorer). */
+  openWorkbookAt(path: string): Promise<OpenedView>;
+  /** The double-clicked file waiting to be opened, if any (taking it clears it). */
+  takePendingOpen(): Promise<string | null>;
+  /** A double-clicked file is waiting: call `takePendingOpen`. */
+  onOpenFile(cb: () => void): Promise<() => void>;
   /** Calls `cb` when the background full recalculation finishes. Returns an unsubscribe function. */
   onRecalculated(cb: (done: RecalcDone) => void): Promise<() => void>;
+  /** The window is closing or the app quitting with unsaved changes: ask, then `quitApp` or do nothing. */
+  onCloseRequested(cb: () => void): Promise<() => void>;
+  quitApp(): Promise<void>;
   /** Copies (or cuts) the range to the system clipboard. */
   copyRange(sheet: number, range: RangeArg, cut: boolean): Promise<void>;
   /** Pastes the clipboard at the range; returns the pasted range, or null. */

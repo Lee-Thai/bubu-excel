@@ -1,0 +1,102 @@
+/* Alert dialog, artboard docs/design/reference/Alerts.dc.html. */
+.al-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 18%);
+}
+.al {
+  width: var(--popup-width);
+  min-height: var(--popup-height);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 var(--font-size-dialog) var(--font-ui);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-menu);
+}
+.al-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.al-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.al-error .al-icon {
+  background: var(--error-bg);
+  stroke: var(--negative);
+}
+.al-warn .al-icon {
+  background: var(--warn-bg);
+  stroke: var(--warn);
+}
+.al-info .al-icon {
+  background: var(--selection);
+  stroke: var(--accent);
+}
+.al-title {
+  font-size: var(--font-size-dialog-title);
+  font-weight: 600;
+}
+.al-message {
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.al-code {
+  font: var(--font-size-formula) var(--font-formula);
+  background: var(--surface-formula);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  word-break: break-all;
+  max-height: 96px;
+  overflow: auto;
+}
+.al-buttons {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.al-btn {
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 13px var(--font-ui);
+  cursor: pointer;
+}
+.al-btn:hover {
+  background: var(--hover);
+}
+.al-btn.primary {
+  border-color: var(--accent-border);
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+.al-btn.primary:hover {
+  background: var(--accent-border);
+}
+.al-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

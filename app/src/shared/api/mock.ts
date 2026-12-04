@@ -59,6 +59,15 @@ export function createMockBackend(): Backend {
       // A plain browser cannot open local files; only the Tauri app can.
       return null;
     },
+    async openWorkbookAt() {
+      throw new Error("mock: cannot open local files");
+    },
+    async takePendingOpen() {
+      return null;
+    },
+    async onOpenFile() {
+      return () => {};
+    },
     async saveWorkbook() {
       return null;
     },
@@ -71,6 +80,10 @@ export function createMockBackend(): Backend {
     async onRecalculated() {
       return () => {};
     },
+    async onCloseRequested() {
+      return () => {};
+    },
+    async quitApp() {},
     async getRange(sheet, range) {
       pick(sheet);
       const out: CellView[] = [];
@@ -163,6 +176,7 @@ export function createMockBackend(): Backend {
       record();
       if (input === "") cells.delete(key(row, col));
       else cells.set(key(row, col), { row, col, input: input.normalize("NFC") });
+      return null;
     },
     async clearRanges(sheet, ranges) {
       pick(sheet);

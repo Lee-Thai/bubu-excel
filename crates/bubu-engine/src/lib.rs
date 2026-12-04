@@ -7,6 +7,7 @@ mod display;
 mod filter;
 mod history;
 mod layout;
+mod problem;
 mod range;
 mod save;
 mod sheets;
@@ -19,6 +20,7 @@ pub use clipboard::{Copied, PasteMode};
 pub use display::{format_display, CellDisplay, FILL_MARK};
 pub use filter::{AutoFilter, FilterValue};
 pub use layout::{AxisSize, SheetLayout, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT};
+pub use problem::FormulaProblem;
 pub use range::RangeStats;
 pub use sheets::SheetInfo;
 pub use sort::SortBy;
@@ -287,6 +289,8 @@ mod tests_clipboard;
 mod tests_format;
 #[cfg(test)]
 mod tests_history;
+#[cfg(test)]
+mod tests_problem;
 #[cfg(test)]
 mod tests_recalc;
 #[cfg(test)]

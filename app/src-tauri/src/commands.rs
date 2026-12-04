@@ -1,6 +1,6 @@
 //! Tauri commands called from the UI. They only convert data; the logic lives in crates/.
 
-use bubu_engine::Engine;
+use bubu_engine::{Engine, FormulaProblem};
 use std::collections::HashMap;
 
 use bubu_model::{CellAddr, CellRange, CellStyle, CellValue};
@@ -172,11 +172,35 @@ pub fn get_cell_input(state: State<'_, AppState>, sheet: u32, row: u32, col: u32
     })
 }
 
+/// Why a typed formula was refused, or a warning about one that was written.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FormulaIssue {
+    /// Not written: the formula does not parse.
+    Syntax,
+    /// Not written: the formula refers to a sheet that does not exist.
+    MissingSheet { sheet: String },
+    /// Written, but the cell is part of a circular reference.
+    Circular,
+}
+
 /// Writes what the user typed into the cell, then recalculates. An empty string clears the cell.
+/// A formula that does not parse or names a missing sheet is not written.
 #[tauri::command(async)]
-pub fn set_cell(state: State<'_, AppState>, sheet: u32, row: u32, col: u32, input: String) -> CmdResult<()> {
+pub fn set_cell(
+    state: State<'_, AppState>,
+    sheet: u32,
+    row: u32,
+    col: u32,
+    input: String,
+) -> CmdResult<Option<FormulaIssue>> {
+    let addr = CellAddr::new(sheet, row, col);
+    match with_engine(&state, |e| Ok(e.check_input(addr, &input)))? {
+        Some(FormulaProblem::Syntax) => return Ok(Some(FormulaIssue::Syntax)),
+        Some(FormulaProblem::MissingSheet(sheet)) => return Ok(Some(FormulaIssue::MissingSheet { sheet })),
+        None => {}
+    }
     edit_engine(&state, |e| {
-        let addr = CellAddr::new(sheet, row, col);
         if input.is_empty() {
             e.clear_range(&CellRange::new(sheet, row, col, row, col))
                 .map_err(|err| err.to_string())?;
@@ -184,7 +208,9 @@ pub fn set_cell(state: State<'_, AppState>, sheet: u32, row: u32, col: u32, inpu
             e.set_input(addr, &input).map_err(|err| err.to_string())?;
         }
         Ok(())
-    })
+    })?;
+    let circular = with_engine(&state, |e| Ok(e.is_circular(addr)))?;
+    Ok(circular.then_some(FormulaIssue::Circular))
 }
 
 #[tauri::command(async)]
