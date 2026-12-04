@@ -48,6 +48,7 @@ pub use crate::constants::ROW_HEIGHT_FACTOR;
 
 mod actions;
 mod arithmetic;
+mod bubu_validation;
 mod cast;
 mod conditional_formatting;
 mod constants;
@@ -75,6 +76,7 @@ pub use locale::get_supported_locales;
 pub use merged_cells::MergeStructure;
 pub use model::get_milliseconds_since_epoch;
 pub use model::FmtSettings;
+pub use bubu_validation::FormulaValue;
 pub use model::Model;
 pub use user_model::BorderArea;
 pub use user_model::Clipboard;

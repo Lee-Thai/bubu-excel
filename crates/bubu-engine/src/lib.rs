@@ -2,29 +2,36 @@
 //! (see docs/decisions/0002-ironcalc-engine.md).
 
 mod clipboard;
+mod cond_format;
 mod deps;
 mod display;
 mod filter;
+mod find;
 mod history;
 mod layout;
+mod lookup_misses;
 mod problem;
 mod range;
 mod save;
 mod sheets;
 mod sort;
+mod sqref;
 mod structure;
 mod style;
+mod validation;
 mod verify;
 
 pub use clipboard::{Copied, PasteMode};
 pub use display::{format_display, CellDisplay, FILL_MARK};
 pub use filter::{AutoFilter, FilterValue};
+pub use find::{FindOptions, Replaced};
 pub use layout::{AxisSize, SheetLayout, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT};
 pub use problem::FormulaProblem;
 pub use range::RangeStats;
 pub use sheets::SheetInfo;
 pub use sort::SortBy;
 pub use structure::Axis;
+pub use validation::ListItem;
 pub use verify::{Mismatch, SavedValues};
 
 use std::path::Path;
@@ -72,6 +79,12 @@ pub struct Engine {
     /// Filter changes by undo tag (see filter.rs).
     filter_steps: std::collections::HashMap<u64, filter::FilterStep>,
     next_tag: u64,
+    /// Conditional formatting rules changed since they were last applied.
+    cf_stale: bool,
+    /// Data validation rules of each sheet, by sheet id (validation.rs).
+    validations: std::collections::HashMap<u32, Vec<bubu_model::Validation>>,
+    /// Validation changes by undo tag.
+    validation_steps: std::collections::HashMap<u64, validation::ValidationStep>,
 }
 
 /// Outcome of one recalculation.
@@ -114,6 +127,9 @@ impl Engine {
             filters: Default::default(),
             filter_steps: Default::default(),
             next_tag: 0,
+            cf_stale: false,
+            validations: Default::default(),
+            validation_steps: Default::default(),
         };
         engine.remember_sheet_names();
         engine
@@ -143,6 +159,7 @@ impl Engine {
         self.user.evaluate();
         self.changed.clear();
         self.full = false;
+        self.cf_stale = false;
     }
 
     /// Recalculates only the cells affected by edits since the last recalculation.
@@ -155,6 +172,9 @@ impl Engine {
             return Recalc::Full;
         }
         if self.changed.is_empty() {
+            if self.cf_stale {
+                self.refresh_conditional_formats();
+            }
             return Recalc::Nothing;
         }
         let graph = self
@@ -167,8 +187,11 @@ impl Engine {
             .collect();
         self.changed.clear();
         if self.user.get_model_mut().evaluate_cells(&dirty) {
+            // A partial pass leaves conditional formatting as it was.
+            self.refresh_conditional_formats();
             Recalc::Partial(dirty.len())
         } else {
+            self.cf_stale = false;
             Recalc::Full
         }
     }
@@ -286,6 +309,10 @@ mod tests;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]
+mod tests_cond;
+#[cfg(test)]
+mod tests_find;
+#[cfg(test)]
 mod tests_format;
 #[cfg(test)]
 mod tests_history;
@@ -301,3 +328,5 @@ mod tests_sheets;
 mod tests_sort;
 #[cfg(test)]
 mod tests_structure;
+#[cfg(test)]
+mod tests_validation;

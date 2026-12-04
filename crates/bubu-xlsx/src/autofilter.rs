@@ -124,11 +124,13 @@ pub fn load_auto_filters(engine: &mut Engine, bytes: &[u8]) -> Result<(), String
     Ok(())
 }
 
-/// Opens an xlsx file in the engine, with what IronCalc does not read itself (AutoFilter).
+/// Opens an xlsx file in the engine, with what IronCalc does not read itself
+/// (AutoFilter, data validation).
 pub fn open_workbook(path: &std::path::Path) -> Result<Engine, String> {
     let mut engine = Engine::open_xlsx(path).map_err(|e| e.to_string())?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     load_auto_filters(&mut engine, &bytes)?;
+    crate::validations::load_validations(&mut engine, &bytes)?;
     Ok(engine)
 }
 

@@ -204,6 +204,7 @@ pub fn format_preview(value: f64, num_fmt: String) -> CmdResult<CellView> {
         kind: "number",
         style: 0,
         color: d.color,
+        bar: None,
     })
 }
 

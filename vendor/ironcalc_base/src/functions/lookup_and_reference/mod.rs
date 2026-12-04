@@ -476,6 +476,7 @@ impl<'a> Model<'a> {
                             Box::new(move |_| false)
                         }
                     } else {
+                        let target = target.clone();
                         Box::new(move |x| values_are_equal(x, &target))
                     };
                 for (l, value) in values.iter().enumerate() {
@@ -483,6 +484,7 @@ impl<'a> Model<'a> {
                         return CalcResult::Number(l as f64 + 1.0);
                     }
                 }
+                self.note_lookup_miss(&target, cell);
                 CalcResult::Error {
                     error: Error::NA,
                     origin: cell,
@@ -568,6 +570,9 @@ impl<'a> Model<'a> {
                 .find(|&column| matches(&table.get(self, 0, column, cell)))
                 .map(|column| column as usize)
         };
+        if found.is_none() && !is_sorted {
+            self.note_lookup_miss(&lookup_value, cell);
+        }
         match found {
             Some(column) => table.get(self, row_index - 1, column as i32, cell),
             None => CalcResult::Error {
@@ -684,6 +689,9 @@ impl<'a> Model<'a> {
         };
         // Below the used area every cell is empty, and MATCH never matches an
         // empty cell (an empty target is refused before).
+        if found.is_none() {
+            self.note_lookup_miss(target, cell);
+        }
         match found {
             Some(offset) => CalcResult::Number(offset as f64 + 1.0),
             None => CalcResult::Error {
@@ -754,6 +762,9 @@ impl<'a> Model<'a> {
         } else {
             self.exact_row(&lookup_value, &table, cell)
         };
+        if found.is_none() && !is_sorted {
+            self.note_lookup_miss(&lookup_value, cell);
+        }
         match found {
             Some(row) => table.get(self, row as i32, column_index - 1, cell),
             None => CalcResult::Error {

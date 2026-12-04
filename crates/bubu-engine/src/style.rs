@@ -94,7 +94,7 @@ fn line_to(s: LineStyle) -> BorderStyle {
 }
 
 /// "#RRGGBB" (or "RRGGBB") to an IronCalc colour; anything else means no colour.
-fn color_to(c: &Option<String>) -> Color {
+pub(crate) fn color_to(c: &Option<String>) -> Color {
     match c {
         Some(hex) => {
             let hex = if hex.starts_with('#') {
@@ -134,8 +134,13 @@ impl Engine {
             .model()
             .get_style_for_cell(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)?;
+        Ok(self.style_view(&s))
+    }
+
+    /// An IronCalc style as a `CellStyle`, colours resolved.
+    pub(crate) fn style_view(&self, s: &Style) -> CellStyle {
         let align = s.alignment.clone().unwrap_or_default();
-        Ok(CellStyle {
+        CellStyle {
             font_name: s.font.name.clone(),
             font_size: s.font.sz as f64,
             bold: s.font.b,
@@ -154,7 +159,7 @@ impl Engine {
                 top: self.border_from(&s.border.top),
                 bottom: self.border_from(&s.border.bottom),
             },
-        })
+        }
     }
 
     /// Applies `patch` to every cell of the ranges. Whole rows/columns only

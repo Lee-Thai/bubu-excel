@@ -9,3 +9,14 @@ export const CELL_COLORS = [
 
 export const FONT_NAMES = ["Calibri", "Arial", "Times New Roman", "Tahoma", "Verdana", "Cambria", "Segoe UI", "Inter"];
 export const FONT_SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 36];
+
+/** Highlight presets of conditional formatting (Excel's own), written into the file. */
+export const COND_STYLES = {
+  red: { fill: "#FFC7CE", fontColor: "#9C0006", bold: false },
+  yellow: { fill: "#FFEB9C", fontColor: "#9C5700", bold: false },
+  green: { fill: "#C6EFCE", fontColor: "#006100", bold: false },
+  fill: { fill: "#FFC7CE", fontColor: null, bold: false },
+} as const;
+
+/** Data bar colours offered (Excel's solid and gradient fills). */
+export const BAR_COLORS = ["#638EC6", "#63C384", "#FF555A", "#FFB628", "#008AEF", "#D6007B"];

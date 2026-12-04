@@ -1,0 +1,89 @@
+/* Conditional formatting and data validation dialogs (built on the Format Cells styles). */
+.rd {
+  width: var(--dialog-rules-width);
+  max-height: calc(100vh - 40px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text);
+  font: 400 var(--font-size-dialog) var(--font-ui);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-menu);
+}
+.rd-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow: auto;
+}
+.rd-rules {
+  max-height: 180px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.rd-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--menu-border);
+}
+.rd-rule:last-child {
+  border-bottom: 0;
+}
+.rd-swatch {
+  width: 28px;
+  height: 18px;
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 16px;
+}
+.rd-rule-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd-range {
+  color: var(--text-muted);
+  font-family: var(--font-formula);
+  font-size: var(--font-size-small);
+}
+.rd-small {
+  height: 28px;
+  padding: 0 12px;
+  font-size: var(--font-size-small);
+}
+.rd-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.rd-fields .fd-field {
+  flex: 1;
+}
+.rd-fields .fd-field input,
+.rd-fields .fd-field select {
+  min-width: 0;
+  width: 100%;
+}
+.rd-footer-left {
+  margin-right: auto;
+}
+.rd-end {
+  justify-content: flex-end;
+}

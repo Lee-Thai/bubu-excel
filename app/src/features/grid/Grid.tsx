@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { registerGridFocus } from "../../shared/state/focus";
 import { useWorkbook } from "../../shared/state/workbook";
 import { CellEditor } from "./CellEditor";
+import { ValidationCue } from "../validation/ValidationCue";
 import { GridController } from "./controller";
 import { attachMouse } from "./mouse";
 import { registerGridController } from "./registry";
+import { useLookupMisses } from "../rules/lookupMisses";
 import "./Grid.css";
 
 export function Grid() {
@@ -38,6 +40,7 @@ export function Grid() {
       ctl.requestDraw();
       ctl.prefetcher.schedule();
     });
+    const unsubMisses = useLookupMisses.subscribe(() => ctl.requestDraw());
     ctl.prefetcher.schedule();
     // Redraw once the Inter font has loaded so text does not switch fonts midway.
     void document.fonts?.ready.then(() => ctl.requestDraw());
@@ -60,6 +63,7 @@ export function Grid() {
       registerGridController(null);
       detach();
       unsub();
+      unsubMisses();
       ctl.prefetcher.stop();
     };
   }, [ctl]);
@@ -71,6 +75,7 @@ export function Grid() {
         <div ref={(el) => void (ctl.spacer = el)} />
       </div>
       <CellEditor ctl={ctl} />
+      <ValidationCue ctl={ctl} />
     </div>
   );
 }

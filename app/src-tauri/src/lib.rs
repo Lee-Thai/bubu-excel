@@ -7,7 +7,9 @@ mod commands;
 mod data_cmds;
 mod edit_cmds;
 mod file_assoc;
+mod find_cmds;
 mod format_cmds;
+mod rules_cmds;
 mod save_file;
 mod sheet_cmds;
 mod state;
@@ -84,6 +86,16 @@ macro_rules! handlers_with {
             data_cmds::auto_filter,
             data_cmds::filter_values,
             data_cmds::filter_column,
+            rules_cmds::cond_formats,
+            rules_cmds::add_cond_format,
+            rules_cmds::delete_cond_format,
+            rules_cmds::validations,
+            rules_cmds::validation_at,
+            rules_cmds::set_validation,
+            rules_cmds::validation_list,
+            rules_cmds::lookup_misses,
+            find_cmds::find_cells,
+            find_cmds::replace_cells,
             $($extra),*
         ]
     };

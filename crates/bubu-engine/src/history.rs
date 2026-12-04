@@ -27,6 +27,7 @@ impl Engine {
         let before = self.formula_cells(&effect);
         self.user.undo().map_err(EngineError::Engine)?;
         self.replay_filter_tags(&effect.tags, true);
+        self.replay_validation_tags(&effect.tags, true);
         self.note_effect(&effect, before);
         Ok(true)
     }
@@ -39,6 +40,7 @@ impl Engine {
         let before = self.formula_cells(&effect);
         self.user.redo().map_err(EngineError::Engine)?;
         self.replay_filter_tags(&effect.tags, false);
+        self.replay_validation_tags(&effect.tags, false);
         self.note_effect(&effect, before);
         Ok(true)
     }

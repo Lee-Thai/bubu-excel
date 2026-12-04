@@ -3,7 +3,7 @@
 use bubu_engine::{Engine, FormulaProblem};
 use std::collections::HashMap;
 
-use bubu_model::{CellAddr, CellRange, CellStyle, CellValue};
+use bubu_model::{CellAddr, CellRange, CellStyle, CellValue, DataBar, ErrorStyle, Invalid};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -35,6 +35,9 @@ pub struct CellView {
     /// Colour chosen by the number format (e.g. [Red]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Data bar from conditional formatting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bar: Option<DataBar>,
 }
 
 /// The cells of a range plus the distinct styles they use.
@@ -113,10 +116,11 @@ pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<RangeData> {
     let mut index: HashMap<String, usize> = HashMap::new();
     for addr in engine.cells_in(range).map_err(|e| e.to_string())? {
         let value = engine.value(addr).map_err(|e| e.to_string())?;
-        let style = engine.cell_style(addr).map_err(|e| e.to_string())?;
+        // The style with conditional formatting applied.
+        let (style, bar) = engine.cell_look(addr).map_err(|e| e.to_string())?;
         let kind = match kind_of(&value) {
             Some(k) => k,
-            None if style.fill.is_some() || style.borders != Default::default() => "empty",
+            None if style.fill.is_some() || style.borders != Default::default() || bar.is_some() => "empty",
             None => continue,
         };
         let (text, color) = if kind == "empty" {
@@ -137,6 +141,7 @@ pub fn cells_view(engine: &Engine, range: &CellRange) -> CmdResult<RangeData> {
             kind,
             style,
             color,
+            bar,
         });
     }
     Ok(RangeData { cells, styles })
@@ -182,10 +187,29 @@ pub enum FormulaIssue {
     MissingSheet { sheet: String },
     /// Written, but the cell is part of a circular reference.
     Circular,
+    /// Refused by the cell's data validation (not written). For Warning and
+    /// Information the UI may ask and send it again with `force`.
+    #[serde(rename_all = "camelCase")]
+    Invalid {
+        style: ErrorStyle,
+        title: String,
+        message: String,
+    },
+}
+
+impl From<Invalid> for FormulaIssue {
+    fn from(i: Invalid) -> Self {
+        FormulaIssue::Invalid {
+            style: i.style,
+            title: i.title,
+            message: i.message,
+        }
+    }
 }
 
 /// Writes what the user typed into the cell, then recalculates. An empty string clears the cell.
-/// A formula that does not parse or names a missing sheet is not written.
+/// A formula that does not parse or names a missing sheet is not written, nor a value the
+/// cell's data validation refuses, unless `force` and the rule only warns.
 #[tauri::command(async)]
 pub fn set_cell(
     state: State<'_, AppState>,
@@ -193,12 +217,20 @@ pub fn set_cell(
     row: u32,
     col: u32,
     input: String,
+    force: Option<bool>,
 ) -> CmdResult<Option<FormulaIssue>> {
     let addr = CellAddr::new(sheet, row, col);
-    match with_engine(&state, |e| Ok(e.check_input(addr, &input)))? {
-        Some(FormulaProblem::Syntax) => return Ok(Some(FormulaIssue::Syntax)),
-        Some(FormulaProblem::MissingSheet(sheet)) => return Ok(Some(FormulaIssue::MissingSheet { sheet })),
-        None => {}
+    let force = force.unwrap_or(false);
+    let refused = |i: &Invalid| !force || i.style == ErrorStyle::Stop;
+    let before = with_engine(&state, |e| {
+        Ok(match e.check_input(addr, &input) {
+            Some(FormulaProblem::Syntax) => Some(FormulaIssue::Syntax),
+            Some(FormulaProblem::MissingSheet(sheet)) => Some(FormulaIssue::MissingSheet { sheet }),
+            None => e.check_validation(addr, &input).filter(refused).map(Into::into),
+        })
+    })?;
+    if before.is_some() {
+        return Ok(before);
     }
     edit_engine(&state, |e| {
         if input.is_empty() {
@@ -209,6 +241,18 @@ pub fn set_cell(
         }
         Ok(())
     })?;
+    // Formulas and Custom rules are checked once written; a refused value is undone.
+    let after = with_engine(&state, |e| {
+        let Some(invalid) = e.check_written(addr).filter(refused) else {
+            return Ok(None);
+        };
+        e.undo().map_err(|err| err.to_string())?;
+        e.recalculate_changed();
+        Ok(Some(invalid))
+    })?;
+    if let Some(invalid) = after {
+        return Ok(Some(invalid.into()));
+    }
     let circular = with_engine(&state, |e| Ok(e.is_circular(addr)))?;
     Ok(circular.then_some(FormulaIssue::Circular))
 }

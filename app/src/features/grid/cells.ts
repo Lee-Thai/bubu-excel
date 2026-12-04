@@ -85,6 +85,52 @@ function drawBackgrounds(d: DrawInput, v: VisibleRange, merges: RangeArg[]) {
   }
 }
 
+/** Data bars of conditional formatting: from the zero axis to the value, with a 2px margin. */
+function drawDataBars(d: DrawInput, v: VisibleRange) {
+  const { ctx, cache } = d;
+  for (let r = v.firstRow; r <= v.lastRow; r++) {
+    for (let c = v.firstCol; c <= v.lastCol; c++) {
+      const bar = cache.get(r, c)?.bar;
+      if (!bar) continue;
+      const rect = cellRect(r, c, d.vp, d.cols, d.rows);
+      const inner = rect.w - 4;
+      if (inner <= 0 || rect.h <= 4) continue;
+      const from = rect.x + 2 + inner * Math.min(bar.axis, bar.value);
+      const to = rect.x + 2 + inner * Math.max(bar.axis, bar.value);
+      if (to - from < 0.5) continue;
+      const color = bar.value < bar.axis ? bar.negativeColor : bar.color;
+      if (bar.gradient) {
+        const g = ctx.createLinearGradient(from, 0, to, 0);
+        g.addColorStop(0, color);
+        g.addColorStop(1, d.theme.surface);
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = color;
+      }
+      ctx.fillRect(from, rect.y + 2, to - from, rect.h - 5);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(from) + 0.5, rect.y + 2.5, Math.max(0, Math.round(to - from) - 1), rect.h - 6);
+    }
+  }
+}
+
+/** Tint over the rows whose lookup key was not found (multiplied, so fills show through). */
+function drawMissRows(d: DrawInput, v: VisibleRange) {
+  if (d.missRows.size === 0) return;
+  const { ctx, vp, cols, rows, theme } = d;
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = theme.warnBg;
+  const x = ROW_HEADER_W + cols.start(v.firstCol) - vp.scrollX;
+  const right = ROW_HEADER_W + cols.end(v.lastCol) - vp.scrollX;
+  for (let r = v.firstRow; r <= v.lastRow; r++) {
+    if (!d.missRows.has(r) || rows.size(r) === 0) continue;
+    ctx.fillRect(x, COL_HEADER_H + rows.start(r) - vp.scrollY, right - x, rows.size(r));
+  }
+  ctx.restore();
+}
+
 function drawCellBorders(d: DrawInput, v: VisibleRange) {
   const { ctx, cache } = d;
   for (let r = v.firstRow; r <= v.lastRow; r++) {
@@ -239,13 +285,15 @@ export function drawCellLayer(d: DrawInput, v: VisibleRange) {
   const merges = d.merged.overlapping(v);
   drawGridLines(d, v);
   drawBackgrounds(d, v, merges);
+  drawMissRows(d, v);
+  drawDataBars(d, v);
   drawCellBorders(d, v);
   // Text: also from cells left of the view, whose text may overflow into it.
   const firstCol = Math.max(1, v.firstCol - OVERFLOW_COLS);
   const drawn = new Set<string>();
   const one = (r: number, c: number) => {
     const cell = d.cache.get(r, c);
-    if (!cell || cell.kind === "empty" || !cell.text) return;
+    if (!cell || cell.kind === "empty" || !cell.text || cell.bar?.showValue === false) return;
     if (d.editing && d.editing.row === r && d.editing.col === c) return;
     const rect = drawRect(d, r, c);
     if (!rect || rect.w <= 0 || rect.h <= 0) return;

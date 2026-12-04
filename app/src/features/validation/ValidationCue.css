@@ -1,0 +1,66 @@
+/* Box over the active cell (placed by the grid controller); only its parts take the mouse. */
+.vc {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+.vc-button {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 1px);
+  width: 18px;
+  height: 100%;
+  max-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--header-grid);
+  fill: var(--text-secondary);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.vc-list {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 0;
+  min-width: max(100%, 140px);
+  max-height: 220px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--font-size-grid);
+  pointer-events: auto;
+}
+.vc-item {
+  padding: 4px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vc-item:hover {
+  background: var(--menu-hover);
+  color: var(--menu-hover-text);
+}
+.vc-prompt {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 12px;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 10px;
+  background: var(--warn-bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-editor);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+}
+.vc-prompt-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}

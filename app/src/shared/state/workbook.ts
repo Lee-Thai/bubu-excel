@@ -5,7 +5,7 @@ import type { OpenedView, RangeArg, RecalcDone, SavedView, SheetInfo } from "../
 import { vi } from "../i18n/vi";
 import { a1 } from "../address";
 import { single, type Pos, type Selection } from "./selection";
-import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed } from "./workbookAlerts";
+import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed, validationRefused } from "./workbookAlerts";
 
 /** type: started by typing (arrow keys commit and move);
  *  edit: F2 or double-click (arrow keys move the text caret);
@@ -244,14 +244,22 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
       if (copied.cut) void backend.forgetCopy();
     }
     const text = editing.text.normalize("NFC");
+    const back = (reopen: boolean) => {
+      if (get().sheet !== sheet) return;
+      set({ selection: single({ row: editing.row, col: editing.col }), ...(reopen ? { editing: { ...editing, text, source: "edit" as const } } : {}) });
+    };
     try {
-      const issue = await backend.setCell(sheet, editing.row, editing.col, text);
+      let issue = await backend.setCell(sheet, editing.row, editing.col, text);
+      if (issue?.kind === "invalid") {
+        // Refused by data validation: stay on the cell; a warning may be overridden.
+        const answer = await validationRefused(issue);
+        if (answer !== "force") return back(answer === "retry");
+        issue = await backend.setCell(sheet, editing.row, editing.col, text, true);
+        if (issue?.kind === "invalid") return back(false);
+      }
       if (issue && issue.kind !== "circular") {
         // Not written: stay on the cell and, like Excel, offer to go back and fix the formula.
-        const fix = await formulaRefused(issue, text);
-        if (get().sheet !== sheet) return;
-        set({ selection: single({ row: editing.row, col: editing.col }), ...(fix ? { editing: { ...editing, text, source: "edit" as const } } : {}) });
-        return;
+        return back(await formulaRefused(issue, text));
       }
       set({ dirty: true });
       get().dataChanged();

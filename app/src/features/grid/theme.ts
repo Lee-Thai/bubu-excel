@@ -13,6 +13,9 @@ export interface GridTheme {
   headerSelected: string;
   accent: string;
   selection: string;
+  /** Tint of rows whose lookup key was not found, and their marker. */
+  warnBg: string;
+  warn: string;
   fontFamily: string;
   fontSize: string;
 }
@@ -29,6 +32,8 @@ export function readTheme(): GridTheme {
     headerSelected: v("--header-selected"),
     accent: v("--accent"),
     selection: v("--selection"),
+    warnBg: v("--warn-bg"),
+    warn: v("--warn"),
     fontFamily: v("--font-ui"),
     fontSize: v("--font-size-grid"),
   };

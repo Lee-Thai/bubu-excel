@@ -1,0 +1,10 @@
+.miss-badge {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -17,6 +17,7 @@ mod libreoffice;
 mod recalc;
 mod report;
 mod roundtrip;
+mod rules;
 mod tempdir;
 
 use std::path::PathBuf;
