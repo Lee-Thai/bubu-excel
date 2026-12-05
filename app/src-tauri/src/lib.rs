@@ -9,6 +9,7 @@ mod edit_cmds;
 mod file_assoc;
 mod find_cmds;
 mod format_cmds;
+mod print_cmds;
 mod rules_cmds;
 mod save_file;
 mod sheet_cmds;
@@ -19,6 +20,8 @@ mod workbook_file;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let state = state::AppState::new().expect("không tạo được workbook mới");
+    // PDFs left by a previous run that did not quit normally.
+    print_cmds::clear_print_dir();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -30,6 +33,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("không khởi động được ứng dụng")
         .run(|_app, _event| {
+            if let tauri::RunEvent::Exit = &_event {
+                print_cmds::clear_print_dir();
+            }
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = &_event {
                 file_assoc::opened(_app, urls);
@@ -96,6 +102,14 @@ macro_rules! handlers_with {
             rules_cmds::lookup_misses,
             find_cmds::find_cells,
             find_cmds::replace_cells,
+            print_cmds::get_page_setup,
+            print_cmds::set_page_setup,
+            print_cmds::insert_page_break,
+            print_cmds::remove_page_break,
+            print_cmds::page_count,
+            print_cmds::export_pdf,
+            print_cmds::export_csv,
+            print_cmds::print_sheet,
             $($extra),*
         ]
     };

@@ -1,5 +1,6 @@
 //! Opening xlsx files: file dialog, loading the workbook (showing the values Excel saved
 //! so it appears at once), then a full recalculation on a background thread, swapped in when done.
+//! Old .xls files are read with calamine and recalculated while opening (see bubu-xlsx/src/xls.rs).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,10 @@ pub const RECALCULATED_EVENT: &str = "workbook-recalculated";
 #[serde(rename_all = "camelCase")]
 pub struct OpenedView {
     pub file_name: String,
+    /// A background recalculation was started (its end is sent as RECALCULATED_EVENT).
+    pub recalculating: bool,
+    /// For an .xls file: formulas kept as their last value because the engine cannot read them.
+    pub formulas_as_values: Option<usize>,
 }
 
 /// Maximum number of mismatching cells sent to the UI (the total is still reported in full).
@@ -86,7 +91,7 @@ pub async fn open_workbook(app: AppHandle, state: State<'_, AppState>) -> Result
     let picked = app
         .dialog()
         .file()
-        .add_filter("Excel", &["xlsx", "xlsm"])
+        .add_filter("Excel", &["xlsx", "xlsm", "xls"])
         .blocking_pick_file();
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
@@ -107,12 +112,17 @@ pub async fn open_workbook_at(
 /// Loads the file and makes it the open workbook. On failure the open workbook is kept
 /// and the file is left untouched (it is only read).
 async fn load(app: AppHandle, state: &AppState, path: PathBuf) -> Result<OpenedView, String> {
-    let (loaded, defaults) = {
+    let is_xls = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xls"));
+    let (loaded, defaults, formulas_as_values) = {
         let path = path.clone();
         tauri::async_runtime::spawn_blocking(move || {
+            if is_xls {
+                let (engine, report) = bubu_xlsx::open_xls(&path)?;
+                return Ok::<_, String>((engine, HashMap::new(), Some(report.formulas_as_values)));
+            }
             let engine = bubu_xlsx::open_workbook(&path)?;
             let defaults = sheet_defaults(&engine, &path);
-            Ok::<_, String>((engine, defaults))
+            Ok((engine, defaults, None))
         })
         .await
         .map_err(|e| e.to_string())??
@@ -120,9 +130,13 @@ async fn load(app: AppHandle, state: &AppState, path: PathBuf) -> Result<OpenedV
     let generation = install(state, loaded, &path)?;
     *state.defaults.lock().map_err(|_| "engine đang lỗi".to_string())? = defaults;
     state.set_dirty(false);
-    recalc_in_background(app, path.clone(), generation);
+    if !is_xls {
+        recalc_in_background(app, path.clone(), generation);
+    }
     Ok(OpenedView {
         file_name: file_name(&path),
+        recalculating: !is_xls,
+        formulas_as_values,
     })
 }
 

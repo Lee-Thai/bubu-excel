@@ -2,6 +2,8 @@
 import type { CellRef, CondFormat, CondHighlight, CondRule, DataBar, ErrorStyle, FindArgs, Found, ListItem, LookupMisses, Replaced, Validation } from "./rulesTypes";
 
 export type * from "./rulesTypes";
+export type * from "./printTypes";
+import type { PrintBackend } from "./printTypes";
 
 export type CellKind = "number" | "text" | "bool" | "error" | "empty";
 
@@ -132,9 +134,15 @@ export interface SheetInfo {
 
 export interface OpenedView {
   fileName: string;
+  /** A background recalculation was started (not for an .xls file, computed while opening). */
+  recalculating: boolean;
+  /** .xls only: formulas kept as their last value because the engine cannot read them. */
+  formulasAsValues: number | null;
 }
 
-export type SavedView = OpenedView;
+export interface SavedView {
+  fileName: string;
+}
 
 /** Why a typed value was refused (syntax, missingSheet, invalid) or a warning after writing it (circular). */
 export type FormulaIssue =
@@ -192,7 +200,7 @@ export interface FilterValue {
   shown: boolean;
 }
 
-export interface Backend {
+export interface Backend extends PrintBackend {
   sheetList(): Promise<SheetInfo[]>;
   getRange(sheet: number, range: RangeArg): Promise<RangeData>;
   sheetLayout(sheet: number): Promise<LayoutView>;

@@ -22,7 +22,7 @@ pub struct PendingOpen(Mutex<Option<PathBuf>>);
 fn is_workbook(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("xlsx") || e.eq_ignore_ascii_case("xlsm"))
+        .is_some_and(|e| ["xlsx", "xlsm", "xls"].iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
 /// The workbook named on the command line, if any (Windows "Open with").

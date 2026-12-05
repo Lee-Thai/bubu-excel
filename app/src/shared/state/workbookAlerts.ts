@@ -134,3 +134,13 @@ export function askSaveChanges(name: string): Promise<"save" | "discard" | "canc
     ],
   });
 }
+
+/** An old .xls file was opened: formatting is lost and saving makes a new .xlsx. */
+export async function xlsOpened(formulasAsValues: number): Promise<void> {
+  await showAlert({
+    icon: "info",
+    title: vi.print.xlsTitle,
+    message: vi.print.xls(formulasAsValues),
+    buttons: [{ id: "ok", label: t.ok, primary: true }],
+  });
+}

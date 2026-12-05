@@ -6,16 +6,22 @@ use bubu_model as _;
 
 mod autofilter;
 mod defaults;
+mod defined_names;
+mod doc_props;
 mod features;
+mod page_setup;
 mod restore;
 mod save;
 mod sheet_plan;
 mod validations;
+mod xls;
 
 pub use autofilter::{auto_filters, load_auto_filters, open_workbook, FilterPlan};
 pub use defaults::{sheet_defaults, SheetDefaults};
 pub use features::{package_features, FeatureCounts};
+pub use page_setup::load_print_settings;
 pub use restore::restore_dropped;
 pub use save::{save_workbook, SaveReport};
 pub use sheet_plan::SheetPlan;
 pub use validations::{load_validations, read_package_validations};
+pub use xls::open_xls;

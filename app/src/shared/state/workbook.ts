@@ -5,7 +5,7 @@ import type { OpenedView, RangeArg, RecalcDone, SavedView, SheetInfo } from "../
 import { vi } from "../i18n/vi";
 import { a1 } from "../address";
 import { single, type Pos, type Selection } from "./selection";
-import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed, validationRefused } from "./workbookAlerts";
+import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed, validationRefused, xlsOpened } from "./workbookAlerts";
 
 /** type: started by typing (arrow keys commit and move);
  *  edit: F2 or double-click (arrow keys move the text caret);
@@ -107,7 +107,8 @@ async function open(get: Get, set: Set, run: () => Promise<OpenedView | null>) {
     const sheets = await backend.sheetList();
     // A small file can finish its background recalculation before we get here:
     // recalculated() then already cleared "opening", so keep its result.
-    const recalcDone = get().busy !== "opening";
+    // An .xls file was recalculated while opening.
+    const recalcDone = get().busy !== "opening" || !opened.recalculating;
     set({
       fileName: opened.fileName,
       sheets,
@@ -116,12 +117,13 @@ async function open(get: Get, set: Set, run: () => Promise<OpenedView | null>) {
       selection: single({ row: 1, col: 1 }),
       editing: null,
       busy: recalcDone ? null : "recalculating",
-      check: recalcDone ? get().check : null,
+      check: recalcDone && opened.recalculating ? get().check : null,
       dirty: false,
       copied: null,
     });
     get().dataChanged();
     get().layoutChanged();
+    if (opened.formulasAsValues !== null) await xlsOpened(opened.formulasAsValues);
   } catch (e) {
     console.error(e);
     set({ busy: null });

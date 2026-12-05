@@ -12,7 +12,7 @@ Mac M1 (aarch64) và Windows x64. Chạy offline. Giao diện tiếng Việt. Đ
 
 ## Quy ước
 - Logic bảng tính (mô hình, công thức, xlsx) nằm trong crates/, không viết trong frontend.
-- Phụ thuộc một chiều: bubu-model <- bubu-format, bubu-vi <- bubu-engine <- bubu-xlsx <- app. Không phụ thuộc ngược.
+- Phụ thuộc một chiều: bubu-model <- bubu-format, bubu-vi <- bubu-engine <- bubu-xlsx, bubu-export <- app. Không phụ thuộc ngược.
 - Frontend chia theo tính năng (app/src/features/<tên>/), dùng chung ở app/src/shared/.
 - Màu, cỡ chữ lấy từ app/src/styles/tokens.css, không gõ cứng mã màu trong component.
 - Mọi chuỗi giao diện tiếng Việt đặt trong app/src/shared/i18n/vi.ts.

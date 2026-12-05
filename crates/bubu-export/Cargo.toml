@@ -1,0 +1,15 @@
+[package]
+name = "bubu-export"
+description = "Xuất PDF, CSV và in"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bubu-model.workspace = true
+bubu-engine.workspace = true
+thiserror.workspace = true
+krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
+fontdb = "0.24.0"
+skrifa = "0.42"

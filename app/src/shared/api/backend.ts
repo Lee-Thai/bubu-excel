@@ -65,6 +65,14 @@ const tauriBackend: Backend = {
   undo: () => invoke("undo"),
   redo: () => invoke("redo"),
   debugFillRows: (sheet, rows) => invoke("debug_fill_rows", { sheet, rows }),
+  getPageSetup: (sheet) => invoke("get_page_setup", { sheet }),
+  setPageSetup: (sheet, view) => invoke("set_page_setup", { sheet, view }),
+  insertPageBreak: (sheet, row, col) => invoke("insert_page_break", { sheet, row, col }),
+  removePageBreak: (sheet, row, col) => invoke("remove_page_break", { sheet, row, col }),
+  pageCount: (sheet) => invoke("page_count", { sheet }),
+  exportPdf: (sheet) => invoke("export_pdf", { sheet }),
+  exportCsv: (sheet) => invoke("export_csv", { sheet }),
+  printSheet: (sheet) => invoke("print_sheet", { sheet }),
 };
 
 export const backend: Backend = isTauri() ? tauriBackend : createMockBackend();

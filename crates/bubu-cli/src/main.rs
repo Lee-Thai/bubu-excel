@@ -14,6 +14,7 @@ mod diff;
 mod formulas;
 mod inspect;
 mod libreoffice;
+mod pdf;
 mod recalc;
 mod report;
 mod roundtrip;
@@ -39,6 +40,8 @@ const USAGE: &str = "Cách dùng:
       Sửa thử vài ô số, đo tính lại tăng dần và so với tính lại toàn bộ.
   bubu-cli roundtrip <file.xlsx> [--limit N]
       Lưu bằng engine rồi mở lại; so giá trị, công thức, định dạng, bố cục, thành phần xlsx.
+  bubu-cli pdf <file.xlsx|file.xls>
+      Chia trang để in từng sheet và tạo PDF trong bộ nhớ; chỉ in số trang và thiết lập.
 
   --show-values  in tên sheet và giá trị ô (mặc định ẩn để bảo mật)
   --limit N      số ô lệch tối đa được liệt kê (mặc định 30)
@@ -93,6 +96,7 @@ fn main() -> ExitCode {
         "compare" => libreoffice::run_compare(&opts),
         "recalc" => recalc::run(&opts),
         "roundtrip" => roundtrip::run(&opts),
+        "pdf" => pdf::run(&opts),
         other => Err(format!("lệnh lạ: {other}\n\n{USAGE}")),
     };
     match result {

@@ -6,6 +6,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use bubu_engine::print_names::{format_print_area, format_print_titles};
 use bubu_engine::Engine;
 
 use crate::autofilter::filter_plan;
@@ -55,6 +56,18 @@ pub fn save_workbook(engine: &Engine, original: Option<&Path>, target: &Path) ->
             original: engine.original_sheet_name(s.id).map(str::to_string),
             auto_filter: filter_plan(engine, i as u32),
             validations: engine.validations(i as u32),
+            page: engine
+                .page_setup_edited(i as u32)
+                .then(|| engine.page_setup(i as u32).ok())
+                .flatten(),
+            print_area: engine
+                .print_areas(i as u32)
+                .ok()
+                .and_then(|a| format_print_area(&s.name, &a)),
+            print_titles: engine
+                .print_titles(i as u32)
+                .ok()
+                .and_then(|t| format_print_titles(&s.name, &t)),
             name: s.name,
             tab_color: s.color,
         })
