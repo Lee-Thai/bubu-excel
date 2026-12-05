@@ -1,0 +1,180 @@
+--- a/src/functions/engineering/convert.rs
++++ b/src/functions/engineering/convert.rs
+@@ -34,7 +34,7 @@
+ 
+     match to_temperature {
+         Temperature::Kelvin => from_t_kelvin,
+-        Temperature::Celsius => from_t_kelvin - 273.5,
++        Temperature::Celsius => from_t_kelvin - 273.15,
+         Temperature::Rankine => 9.0 * from_t_kelvin / 5.0,
+         Temperature::Reaumur => 4.0 * (from_t_kelvin - 273.15) / 5.0,
+         Temperature::Fahrenheit => 9.0 * from_t_kelvin / 5.0 - 459.67,
+--- a/src/functions/statistical/standard_dev.rs
++++ b/src/functions/statistical/standard_dev.rs
+@@ -310,9 +310,26 @@
+                     }
+                 }
+                 error @ CalcResult::Error { .. } => return error,
+-                _ => {
+-                    // ignore non-numeric for now
++                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
++                // and text that reads as a number its value, like Excel; other
++                // text is #VALUE!.
++                CalcResult::Boolean(value) => {
++                    let val = if value { 1.0 } else { 0.0 };
++                    accumulate(&mut sum, &mut sumsq, &mut count, val);
++                }
++                CalcResult::String(text) => {
++                    match crate::number_format::parse_finite_number(&text) {
++                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
++                        None => {
++                            return CalcResult::new_error(
++                                Error::VALUE,
++                                cell,
++                                "Text is not a number".to_string(),
++                            )
++                        }
++                    }
+                 }
++                _ => {}
+             }
+         }
+ 
+@@ -424,9 +441,26 @@
+                     }
+                 }
+                 error @ CalcResult::Error { .. } => return error,
+-                _ => {
+-                    // ignore non-numeric for now
++                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
++                // and text that reads as a number its value, like Excel; other
++                // text is #VALUE!.
++                CalcResult::Boolean(value) => {
++                    let val = if value { 1.0 } else { 0.0 };
++                    accumulate(&mut sum, &mut sumsq, &mut count, val);
+                 }
++                CalcResult::String(text) => {
++                    match crate::number_format::parse_finite_number(&text) {
++                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
++                        None => {
++                            return CalcResult::new_error(
++                                Error::VALUE,
++                                cell,
++                                "Text is not a number".to_string(),
++                            )
++                        }
++                    }
++                }
++                _ => {}
+             }
+         }
+ 
+--- a/src/functions/statistical/variance.rs
++++ b/src/functions/statistical/variance.rs
+@@ -309,9 +309,26 @@
+                     }
+                 }
+                 error @ CalcResult::Error { .. } => return error,
+-                _ => {
+-                    // ignore non-numeric for now (A semantics to be added)
++                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
++                // and text that reads as a number its value, like Excel; other
++                // text is #VALUE!.
++                CalcResult::Boolean(value) => {
++                    let val = if value { 1.0 } else { 0.0 };
++                    accumulate(&mut sum, &mut sumsq, &mut count, val);
++                }
++                CalcResult::String(text) => {
++                    match crate::number_format::parse_finite_number(&text) {
++                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
++                        None => {
++                            return CalcResult::new_error(
++                                Error::VALUE,
++                                cell,
++                                "Text is not a number".to_string(),
++                            )
++                        }
++                    }
+                 }
++                _ => {}
+             }
+         }
+ 
+@@ -423,9 +440,26 @@
+                     }
+                 }
+                 error @ CalcResult::Error { .. } => return error,
+-                _ => {
+-                    // ignore non-numeric for now
++                // Bubu: typed straight into the arguments, TRUE counts 1, FALSE 0
++                // and text that reads as a number its value, like Excel; other
++                // text is #VALUE!.
++                CalcResult::Boolean(value) => {
++                    let val = if value { 1.0 } else { 0.0 };
++                    accumulate(&mut sum, &mut sumsq, &mut count, val);
+                 }
++                CalcResult::String(text) => {
++                    match crate::number_format::parse_finite_number(&text) {
++                        Some(value) => accumulate(&mut sum, &mut sumsq, &mut count, value),
++                        None => {
++                            return CalcResult::new_error(
++                                Error::VALUE,
++                                cell,
++                                "Text is not a number".to_string(),
++                            )
++                        }
++                    }
++                }
++                _ => {}
+             }
+         }
+ 
+--- a/src/functions/text/common.rs
++++ b/src/functions/text/common.rs
+@@ -1225,10 +1225,24 @@
+     }
+ 
+     // VALUETOTEXT(value)
++    /// VALUETOTEXT(value, [format]): format 0 (concise, the default) or 1
++    /// (strict: text in quotes, inner quotes doubled). Bubu: the format
++    /// argument was not accepted.
+     pub(crate) fn fn_valuetotext(&mut self, args: &[Node], cell: CellReferenceIndex) -> CalcResult {
+-        if args.len() != 1 {
++        if args.is_empty() || args.len() > 2 {
+             return CalcResult::new_args_number_error(cell);
+         }
++        let strict = if args.len() == 2 {
++            match self.get_number(&args[1], cell) {
++                Ok(f) if f.trunc() == 0.0 => false,
++                Ok(f) if f.trunc() == 1.0 => true,
++                Ok(_) => return CalcResult::new_error(Error::VALUE, cell, "Invalid format".to_string()),
++                Err(e) => return e,
++            }
++        } else {
++            false
++        };
++        let is_text = matches!(self.evaluate_node_in_context(&args[0], cell), CalcResult::String(_));
+         let text = match self.get_string(&args[0], cell) {
+             Ok(s) => s,
+             Err(error) => match error {
+@@ -1236,6 +1250,9 @@
+                 _ => "".to_string(),
+             },
+         };
++        if strict && is_text {
++            return CalcResult::String(format!("\"{}\"", text.replace('"', "\"\"")));
++        }
+         CalcResult::String(text)
+     }
+ }
+--- a/src/test/engineering/test_convert.rs
++++ b/src/test/engineering/test_convert.rs
+@@ -21,7 +21,7 @@
+     model.evaluate();
+ 
+     assert_eq!(model._get_text("A1"), "0.45359237");
+-    assert_eq!(model._get_text("A2"), "19.65");
++    assert_eq!(model._get_text("A2"), "20"); // Excel: 68 F = 20 C
+     assert_eq!(model._get_text("A3"), "#N/A");
+     assert_eq!(model._get_text("A4"), "9.290304");
+ 
