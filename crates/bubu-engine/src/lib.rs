@@ -8,8 +8,11 @@ mod display;
 mod filter;
 mod find;
 mod history;
+mod import;
 mod layout;
 mod lookup_misses;
+mod print;
+pub mod print_names;
 mod problem;
 mod range;
 mod save;
@@ -25,6 +28,7 @@ pub use clipboard::{Copied, PasteMode};
 pub use display::{format_display, CellDisplay, FILL_MARK};
 pub use filter::{AutoFilter, FilterValue};
 pub use find::{FindOptions, Replaced};
+pub use import::{ImportCell, ImportReport, ImportSheet};
 pub use layout::{AxisSize, SheetLayout, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT};
 pub use problem::FormulaProblem;
 pub use range::RangeStats;
@@ -44,8 +48,8 @@ use ironcalc::base::types::CellType;
 use ironcalc::base::{Model, UserModel};
 
 pub(crate) const LOCALE: &str = "en";
-const LANGUAGE: &str = "en";
-const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
+pub(crate) const LANGUAGE: &str = "en";
+pub(crate) const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -85,6 +89,8 @@ pub struct Engine {
     validations: std::collections::HashMap<u32, Vec<bubu_model::Validation>>,
     /// Validation changes by undo tag.
     validation_steps: std::collections::HashMap<u64, validation::ValidationStep>,
+    /// Page setup, print area and titles of each sheet (print.rs).
+    print: print::PrintSettings,
 }
 
 /// Outcome of one recalculation.
@@ -113,7 +119,7 @@ impl Engine {
         Ok(Self::wrap(model))
     }
 
-    fn wrap(model: Model<'static>) -> Self {
+    pub(crate) fn wrap(model: Model<'static>) -> Self {
         let mut user = UserModel::from_model(model);
         user.pause_evaluation();
         user.set_history_limit(history::MAX_UNDO_STEPS);
@@ -130,6 +136,7 @@ impl Engine {
             cf_stale: false,
             validations: Default::default(),
             validation_steps: Default::default(),
+            print: Default::default(),
         };
         engine.remember_sheet_names();
         engine

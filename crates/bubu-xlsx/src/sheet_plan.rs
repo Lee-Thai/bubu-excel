@@ -1,9 +1,11 @@
 //! What the save changes in each worksheet besides putting back the dropped
-//! settings: the tab colour and the AutoFilter (IronCalc writes neither).
+//! settings: the tab colour, the AutoFilter, data validation and an edited
+//! page setup (IronCalc writes none of them).
 
-use bubu_model::Validation;
+use bubu_model::{PageSetup, Scaling, Validation};
 
 use crate::autofilter::{filter_xml, FilterPlan};
+use crate::page_setup::{page_elements, with_fit_to_page};
 use crate::restore::{Copied, Slot, COPIED};
 use crate::validations::validations_xml;
 
@@ -20,6 +22,11 @@ pub struct SheetPlan {
     pub auto_filter: Option<FilterPlan>,
     /// Data validation rules (the original file's ones are not copied).
     pub validations: Vec<Validation>,
+    /// The page setup when it was changed in the app (otherwise the file's is copied).
+    pub page: Option<PageSetup>,
+    /// `_xlnm.Print_Area` and `_xlnm.Print_Titles` formulas, written in workbook.xml.
+    pub print_area: Option<String>,
+    pub print_titles: Option<String>,
 }
 
 fn index_of(element: &str) -> usize {
@@ -82,7 +89,35 @@ pub(crate) fn apply_plan(copied: &mut Copied, plan: &SheetPlan) {
     if let Some(xml) = validations_xml(&plan.validations) {
         copied.push((Slot::Validations, v, xml));
     }
+    if let Some(setup) = &plan.page {
+        apply_page(copied, setup);
+    }
     copied.sort_by_key(|(_, idx, _)| *idx);
+}
+
+/// Replaces the print elements copied from the file by those of an edited setup.
+fn apply_page(copied: &mut Copied, setup: &PageSetup) {
+    let p = index_of("pageSetup");
+    let original = copied
+        .iter()
+        .find(|(_, idx, _)| *idx == p)
+        .map(|(_, _, xml)| xml.clone());
+    for (element, xml) in page_elements(setup, original.as_deref()) {
+        let i = index_of(element);
+        copied.retain(|(_, idx, _)| *idx != i);
+        if let Some(xml) = xml {
+            copied.push((COPIED[i].1, i, xml));
+        }
+    }
+    let i = index_of("sheetPr");
+    let pos = copied.iter().position(|(_, idx, _)| *idx == i);
+    let current = pos.map(|p| copied[p].2.clone());
+    let fit = matches!(setup.scaling, Scaling::Fit { .. });
+    match (with_fit_to_page(current.as_deref(), fit), pos) {
+        (Some(xml), Some(p)) => copied[p].2 = xml,
+        (Some(xml), None) => copied.push((Slot::Start, i, xml)),
+        _ => {}
+    }
 }
 
 #[cfg(test)]

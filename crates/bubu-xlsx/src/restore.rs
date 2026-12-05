@@ -11,6 +11,8 @@ use std::io::{Cursor, Read, Write};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
+use crate::defined_names::{print_names_xml, with_defined_names, without_empty_defined_names};
+use crate::doc_props::without_empty_dates;
 use crate::sheet_plan::{apply_plan, SheetPlan};
 
 /// Where a copied element goes in IronCalc's worksheet XML.
@@ -219,7 +221,7 @@ fn extract(sheet_xml: &str) -> Result<Copied, String> {
     Ok(found)
 }
 
-fn insert_before(xml: &mut String, markers: &[&str], text: &str) -> bool {
+pub(crate) fn insert_before(xml: &mut String, markers: &[&str], text: &str) -> bool {
     for m in markers {
         if let Some(pos) = xml.find(m) {
             xml.insert_str(pos, text);
@@ -306,6 +308,17 @@ pub fn restore_dropped(
             continue;
         };
         replaced.insert(new_path.clone(), merge(&new_xml, &copied));
+    }
+
+    if let Some(workbook) = read_part(&mut new, "xl/workbook.xml")? {
+        let workbook = match print_names_xml(sheets) {
+            Some(names) => with_defined_names(&workbook, &names),
+            None => workbook,
+        };
+        replaced.insert("xl/workbook.xml".into(), without_empty_defined_names(workbook));
+    }
+    if let Some(core) = read_part(&mut new, "docProps/core.xml")? {
+        replaced.insert("docProps/core.xml".into(), without_empty_dates(core));
     }
 
     let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));

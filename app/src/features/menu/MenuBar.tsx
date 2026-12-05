@@ -1,5 +1,5 @@
-// Vietnamese menu. File: Open, Save, Save As; Edit: undo/redo, clipboard, Find/Replace; View: freeze panes; Insert: rows/columns;
-// Format: Format Cells, merge commands, conditional formatting; Data: sort, AutoFilter, data validation, lookup misses.
+// Vietnamese menu. File: Open, Save, Save As, Page Setup, Print, export to PDF/CSV; Edit: undo/redo, clipboard, Find/Replace; View: freeze panes; Insert: rows/columns;
+// Insert also has page breaks. Format: Format Cells, merge commands, conditional formatting; Data: sort, AutoFilter, data validation, lookup misses.
 // Other menus get items in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
@@ -12,6 +12,7 @@ import { freeze, freezeAtActiveCell, insertAtSelection } from "../structure/acti
 import { sortSelection, toggleFilter } from "../data/actions";
 import { useRulesDialog } from "../rules/dialogs";
 import { goToNextMiss } from "../rules/lookupMisses";
+import { exportCsv, exportPdf, insertPageBreak, printSheet, removePageBreak, usePageSetupDialog } from "../print/actions";
 import "../../shared/ui/menu.css";
 import "./MenuBar.css";
 import { shortcut, type MenuEntry } from "../../shared/ui/menu";
@@ -27,6 +28,10 @@ function entries(menu: string): MenuEntry[] | null {
       { label: vi.fileMenu.open, shortcut: key("O"), run: () => void st().openFile() },
       { label: vi.fileMenu.save, shortcut: key("S"), run: () => void st().saveFile() },
       { label: vi.fileMenu.saveAs, shortcut: key("S", true), run: () => void st().saveFileAs() },
+      { label: vi.fileMenu.pageSetup, run: () => usePageSetupDialog.getState().show(), separator: true },
+      { label: vi.fileMenu.print, shortcut: key("P"), run: () => void printSheet() },
+      { label: vi.fileMenu.exportPdf, run: () => void exportPdf(), separator: true },
+      { label: vi.fileMenu.exportCsv, run: () => void exportCsv() },
     ];
   }
   if (menu === vi.menu[1]) {
@@ -58,6 +63,8 @@ function entries(menu: string): MenuEntry[] | null {
     return [
       { label: c.insertRows, run: () => void insertAtSelection("rows") },
       { label: c.insertCols, run: () => void insertAtSelection("cols") },
+      { label: vi.print.insertBreak, run: () => void insertPageBreak(), separator: true },
+      { label: vi.print.removeBreak, run: () => void removePageBreak() },
     ];
   }
   if (menu === vi.menu[4]) {

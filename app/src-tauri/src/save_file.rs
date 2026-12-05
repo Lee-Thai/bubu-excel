@@ -35,11 +35,16 @@ fn with_xlsx_extension(mut path: PathBuf) -> PathBuf {
 }
 
 fn save_to(state: &AppState, target: &Path) -> Result<SavedView, String> {
+    // Settings are copied back from the original only for an xlsx package (not an old .xls).
     let original = state
         .file
         .lock()
         .map_err(|_| "engine đang lỗi".to_string())?
-        .clone();
+        .clone()
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("xlsx") || e.eq_ignore_ascii_case("xlsm"))
+        });
     {
         let mut engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
         bubu_xlsx::save_workbook(&engine, original.as_deref(), target)?;

@@ -3,6 +3,7 @@
 
 mod address;
 mod cond;
+mod page;
 mod range;
 mod style;
 mod validation;
@@ -10,6 +11,7 @@ mod value;
 
 pub use address::{column_to_letters, CellAddr};
 pub use cond::{CompareOp, CondFormat, CondHighlight, CondRule, DataBar};
+pub use page::{Margins, Orientation, PageSetup, Paper, PrintTitles, Scaling};
 pub use range::CellRange;
 pub use style::{BorderLine, Borders, CellStyle, HAlign, LineStyle, StylePatch, VAlign};
 pub use validation::{

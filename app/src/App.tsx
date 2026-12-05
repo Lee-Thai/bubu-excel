@@ -24,6 +24,8 @@ import { CondFormatDialog } from "./features/cond-format/CondFormatDialog";
 import { ValidationDialog } from "./features/validation/ValidationDialog";
 import { FindPanel } from "./features/find/FindPanel";
 import { useRulesDialog } from "./features/rules/dialogs";
+import { PageSetupDialog } from "./features/print/PageSetupDialog";
+import { printSheet, usePageSetupDialog } from "./features/print/actions";
 import "./App.css";
 
 export default function App() {
@@ -34,7 +36,7 @@ export default function App() {
     void loadSheets();
   }, [loadSheets]);
 
-  // App shortcuts (open, save, undo, formatting). Caught in the capture phase so the grid does not handle the key.
+  // App shortcuts (open, save, print, undo, formatting). Caught in the capture phase so the grid does not handle the key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Small text fields (sheet rename, filter search) handle their own keys.
@@ -48,7 +50,8 @@ export default function App() {
         return;
       }
       const k = e.key.toLowerCase();
-      const dialogOpen = useFormatDialog.getState().open || useRulesDialog.getState().open !== null;
+      const dialogOpen =
+        useFormatDialog.getState().open || useRulesDialog.getState().open !== null || usePageSetupDialog.getState().open;
       // Replace: ⌃H on Mac (⌘H hides the app), Ctrl+H elsewhere.
       if (k === "h" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !dialogOpen && !st.editing) {
         e.preventDefault();
@@ -60,6 +63,7 @@ export default function App() {
       const run: Record<string, (() => void) | undefined> = {
         o: e.shiftKey ? undefined : () => void st.openFile(),
         s: () => void (e.shiftKey ? st.saveFileAs() : st.saveFile()),
+        p: e.shiftKey || dialogOpen ? undefined : () => void printSheet(),
         "1": e.shiftKey || dialogOpen ? undefined : () => useFormatDialog.getState().show(),
         b: e.shiftKey || dialogOpen ? undefined : () => void toggle("bold"),
         i: e.shiftKey || dialogOpen ? undefined : () => void toggle("italic"),
@@ -122,6 +126,7 @@ export default function App() {
       <FilterPopup />
       <CondFormatDialog />
       <ValidationDialog />
+      <PageSetupDialog />
       <FindPanel />
       <AlertDialog />
     </div>

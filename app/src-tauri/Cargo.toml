@@ -19,6 +19,7 @@ tauri = { version = "2", features = [] }
 bubu-model.workspace = true
 bubu-engine.workspace = true
 bubu-xlsx.workspace = true
+bubu-export.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri-plugin-dialog = "2"

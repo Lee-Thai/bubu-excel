@@ -131,6 +131,7 @@ pub fn open_workbook(path: &std::path::Path) -> Result<Engine, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     load_auto_filters(&mut engine, &bytes)?;
     crate::validations::load_validations(&mut engine, &bytes)?;
+    crate::page_setup::load_print_settings(&mut engine, &bytes)?;
     Ok(engine)
 }
 

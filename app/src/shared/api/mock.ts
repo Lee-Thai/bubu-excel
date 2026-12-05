@@ -4,6 +4,7 @@
 import type { Backend, CellStyle, CellView, LayoutView, RangeArg, SheetInfo } from "./types";
 import { applyFilter, filterValues, region, sortBook, type DataBook } from "./mockData";
 import { mockRules } from "./mockRules";
+import { mockPrint } from "./mockPrint";
 import { DEFAULT_STYLE, formatMock, inRange, kindOf, overlaps, patched, shiftBook } from "./mockBook";
 
 export function createMockBackend(): Backend {
@@ -64,6 +65,7 @@ export function createMockBackend(): Backend {
 
   return {
     ...rules,
+    ...mockPrint(),
     async sheetList(): Promise<SheetInfo[]> {
       return wb.sheets.map((s, index) => ({ index, id: s.id, name: s.name, hidden: s.hidden, color: s.color }));
     },

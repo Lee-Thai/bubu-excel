@@ -17,6 +17,7 @@ bubu-vi.workspace = true
 bubu-engine.workspace = true
 bubu-functions.workspace = true
 bubu-xlsx.workspace = true
+bubu-export.workspace = true
 calamine = "0.39"
 
 [dev-dependencies]

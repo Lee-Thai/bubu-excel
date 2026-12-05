@@ -15,6 +15,7 @@ bubu-vi = { path = "crates/bubu-vi" }
 bubu-engine = { path = "crates/bubu-engine" }
 bubu-functions = { path = "crates/bubu-functions" }
 bubu-xlsx = { path = "crates/bubu-xlsx" }
+bubu-export = { path = "crates/bubu-export" }
 ironcalc = "0.9.1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

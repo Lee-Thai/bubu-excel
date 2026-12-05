@@ -11,6 +11,7 @@ import "./Toolbar.css";
 import { pressClick } from "../../shared/ui/pressClick";
 import { useWorkbook } from "../../shared/state/workbook";
 import { sortSelection, toggleFilter } from "../data/actions";
+import { printSheet } from "../print/actions";
 
 const t = vi.toolbar;
 
@@ -130,7 +131,9 @@ export function Toolbar() {
       <Btn label={t.redo} disabled={!canRedo} onClick={() => void useWorkbook.getState().redo()}>
         {icons.redo}
       </Btn>
-      <Btn label={t.print}>{icons.print}</Btn>
+      <Btn label={t.print} onClick={() => void printSheet()}>
+        {icons.print}
+      </Btn>
       <Sep />
       <select
         className="tb-select"
