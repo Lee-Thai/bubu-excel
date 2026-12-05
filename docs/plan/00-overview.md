@@ -14,7 +14,8 @@ Cỡ việc (S/M/L) là ước lượng tương đối, không phải số ngày
 | 2. Tương thích tốt | 7 | Định dạng có điều kiện, kiểm tra dữ liệu | Duplicate values, data validation, tìm thay thế, cảnh báo khoá không khớp | M |
 | 2. Tương thích tốt | 8 | In ấn và xuất file | In A4, xuất PDF và CSV, mở .xls/.xlsm | M |
 | 2. Tương thích tốt | 9 | Hồi quy và đánh bóng | 2 file mẫu khớp LibreOffice mọi ô | M |
-| 3. Hoàn thiện | 10 | Mảng động, hàm nâng cao | FILTER, SORT, UNIQUE, LET, LAMBDA, Table | L |
+| 3. Hoàn thiện | 10 | Mảng động, hàm nâng cao | FILTER, SORT, UNIQUE, LET, LAMBDA, tràn ô | M |
+| 3. Hoàn thiện | 10b | Table và tên định nghĩa | Giữ Table, tham chiếu cấu trúc, tên định nghĩa khi lưu | M |
 | 3. Hoàn thiện | 11 | Tính năng phụ | Group, link ngoài, mật khẩu file, đa ngôn ngữ, tự cập nhật | M |
 
 Cách làm: dán prompt dưới đây vào Claude Code, thay số sprint.

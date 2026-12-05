@@ -11,6 +11,7 @@ use bubu_model::{CellAddr, CellValue};
 
 pub mod database;
 pub mod date;
+pub mod dynamic;
 pub mod engineering;
 pub mod financial;
 pub mod info;
@@ -62,6 +63,7 @@ pub fn groups() -> Vec<(&'static str, &'static [Case])> {
         ("financial", financial::CASES),
         ("engineering", engineering::CASES),
         ("database", database::CASES),
+        ("dynamic", dynamic::CASES),
     ]
 }
 

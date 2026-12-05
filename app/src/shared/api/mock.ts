@@ -185,6 +185,9 @@ export function createMockBackend(): Backend {
       pick(sheet);
       return cells.get(key(row, col))?.input ?? "";
     },
+    async getSpillFormula() {
+      return null;
+    },
     async setCell(sheet, row, col, input) {
       pick(sheet);
       record();

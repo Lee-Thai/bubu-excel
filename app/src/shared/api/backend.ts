@@ -21,6 +21,7 @@ const tauriBackend: Backend = {
   saveWorkbookAs: () => invoke("save_workbook_as"),
   askConfirm: (message, ok, cancel) => invoke("ask_confirm", { message, ok, cancel }),
   getCellInput: (sheet, row, col) => invoke("get_cell_input", { sheet, row, col }),
+  getSpillFormula: (sheet, row, col) => invoke("get_spill_formula", { sheet, row, col }),
   setCell: (sheet, row, col, input, force) => invoke("set_cell", { sheet, row, col, input, force: force ?? false }),
   clearRanges: (sheet, ranges) => invoke("clear_ranges", { sheet, ranges }),
   selectionStats: (sheet, ranges) => invoke("selection_stats", { sheet, ranges }),

@@ -148,10 +148,11 @@ export interface SavedView {
   fileName: string;
 }
 
-/** Why a typed value was refused (syntax, missingSheet, invalid) or a warning after writing it (circular). */
+/** Why a typed value was refused (syntax, missingSheet, partOfArray, invalid) or a warning after writing it (circular). */
 export type FormulaIssue =
   | { kind: "syntax" }
   | { kind: "missingSheet"; sheet: string }
+  | { kind: "partOfArray" }
   | { kind: "circular" }
   /** Refused by the cell's data validation; for warning/information the user may write it anyway (`force`). */
   | { kind: "invalid"; style: ErrorStyle; title: string; message: string };
@@ -224,6 +225,8 @@ export interface Backend extends PrintBackend {
   /** Native OK/cancel question; true when the user picks OK. */
   askConfirm(message: string, ok: string, cancel: string): Promise<boolean>;
   getCellInput(sheet: number, row: number, col: number): Promise<string>;
+  /** The formula of the dynamic array spilled into the cell, null for other cells. */
+  getSpillFormula(sheet: number, row: number, col: number): Promise<string | null>;
   /** `force` writes a value that a warning/information validation rule refused. */
   setCell(sheet: number, row: number, col: number, input: string, force?: boolean): Promise<FormulaIssue | null>;
   clearRanges(sheet: number, ranges: RangeArg[]): Promise<void>;

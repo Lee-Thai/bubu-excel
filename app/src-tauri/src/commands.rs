@@ -177,6 +177,17 @@ pub fn get_cell_input(state: State<'_, AppState>, sheet: u32, row: u32, col: u32
     })
 }
 
+/// The formula of the dynamic array spilled into the cell (shown greyed in the formula bar).
+#[tauri::command(async)]
+pub fn get_spill_formula(
+    state: State<'_, AppState>,
+    sheet: u32,
+    row: u32,
+    col: u32,
+) -> CmdResult<Option<String>> {
+    with_engine(&state, |e| Ok(e.spill_formula(CellAddr::new(sheet, row, col))))
+}
+
 /// Why a typed formula was refused, or a warning about one that was written.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -185,6 +196,8 @@ pub enum FormulaIssue {
     Syntax,
     /// Not written: the formula refers to a sheet that does not exist.
     MissingSheet { sheet: String },
+    /// Not written: the cell is part of a legacy array of several cells.
+    PartOfArray,
     /// Written, but the cell is part of a circular reference.
     Circular,
     /// Refused by the cell's data validation (not written). For Warning and
@@ -226,6 +239,7 @@ pub fn set_cell(
         Ok(match e.check_input(addr, &input) {
             Some(FormulaProblem::Syntax) => Some(FormulaIssue::Syntax),
             Some(FormulaProblem::MissingSheet(sheet)) => Some(FormulaIssue::MissingSheet { sheet }),
+            Some(FormulaProblem::PartOfArray) => Some(FormulaIssue::PartOfArray),
             None => e.check_validation(addr, &input).filter(refused).map(Into::into),
         })
     })?;

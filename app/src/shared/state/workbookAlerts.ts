@@ -6,7 +6,12 @@ import { showAlert } from "./alerts";
 const t = vi.alerts;
 
 /** A formula that was not written. Resolves true if the user wants to fix it. */
-export async function formulaRefused(issue: Extract<FormulaIssue, { kind: "syntax" | "missingSheet" }>, text: string): Promise<boolean> {
+export async function formulaRefused(issue: Extract<FormulaIssue, { kind: "syntax" | "missingSheet" | "partOfArray" }>, text: string): Promise<boolean> {
+  if (issue.kind === "partOfArray") {
+    // Like Excel: the edit is dropped and the array stays as it was.
+    await showAlert({ icon: "error", title: t.arrayTitle, message: t.partOfArray, buttons: [{ id: "ok", label: t.ok, primary: true }] });
+    return false;
+  }
   if (issue.kind === "missingSheet") {
     // The formula was not written: reopen it so the sheet name can be corrected (Esc drops it).
     await showAlert({
