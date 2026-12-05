@@ -22,6 +22,36 @@ fn reads_a_worksheet_setup() {
         read_page_setup("<worksheet><sheetData/></worksheet>").unwrap(),
         None
     );
+    // No headerFooter: the default footer; an empty one: no footer.
+    let margins =
+        r#"<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>"#;
+    let s = read_page_setup(&format!("<worksheet>{margins}</worksheet>"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(s.footer, bubu_model::DEFAULT_FOOTER);
+    let s = read_page_setup(&format!("<worksheet>{margins}<headerFooter/></worksheet>"))
+        .unwrap()
+        .unwrap();
+    assert_eq!((s.header.as_str(), s.footer.as_str()), ("", ""));
+}
+
+#[test]
+fn keeps_or_rewrites_the_header_footer() {
+    let original = r#"<headerFooter differentFirst="1"><oddFooter>&amp;CTrang &amp;P</oddFooter><firstFooter>&amp;CBìa</firstFooter></headerFooter>"#;
+    let mut setup = PageSetup {
+        footer: "&CTrang &P".into(),
+        ..Default::default()
+    };
+    let hf = |s: &PageSetup| page_elements(s, None, Some(original))[3].1.clone().unwrap();
+    assert_eq!(hf(&setup), original);
+    setup.header = "&LSổ <chi tiết>".into();
+    assert_eq!(
+        hf(&setup),
+        "<headerFooter><oddHeader>&amp;LSổ &lt;chi tiết&gt;</oddHeader><oddFooter>&amp;CTrang &amp;P</oddFooter></headerFooter>"
+    );
+    setup.header.clear();
+    setup.footer.clear();
+    assert_eq!(hf(&setup), "<headerFooter/>");
 }
 
 #[test]
@@ -39,9 +69,16 @@ fn writes_page_setup_keeping_unknown_attributes() {
         tag,
         r#"<pageSetup copies="2" paperSize="9" fitToWidth="1" fitToHeight="1" orientation="landscape"/>"#
     );
-    let elements = page_elements(&setup, None);
+    let elements = page_elements(&setup, None, None);
     assert_eq!(elements[0], ("printOptions", None));
-    assert_eq!(elements[3], ("rowBreaks", None));
+    assert_eq!(
+        elements[3],
+        (
+            "headerFooter",
+            Some("<headerFooter><oddFooter>&amp;CTrang &amp;P / &amp;N</oddFooter></headerFooter>".into())
+        )
+    );
+    assert_eq!(elements[4], ("rowBreaks", None));
 }
 
 #[test]

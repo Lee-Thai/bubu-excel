@@ -168,7 +168,7 @@ export const vi = {
     centerH: "Căn giữa theo chiều ngang",
     centerV: "Căn giữa theo chiều dọc",
     gridlines: "In đường lưới",
-    hfHint: "&P số trang, &N tổng số trang, &D ngày, &A tên sheet; &L &C &R: trái, giữa, phải",
+    hfHint: "&P số trang, &N tổng số trang, &D ngày, &A tên sheet; &L &C &R: trái, giữa, phải. Xoá trống thì không in.",
     sheet: "Vùng in và ngắt trang",
     area: "Vùng in",
     areaHint: "Ví dụ A1:G50 (để trống: cả sheet)",

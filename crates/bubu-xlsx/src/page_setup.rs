@@ -82,6 +82,12 @@ pub(crate) fn read_page_setup(xml: &str) -> Result<Option<PageSetup>, String> {
                         list.push(id as u32);
                     }
                 }
+                "headerFooter" => {
+                    // The file's own header and footer, even empty, replace the default footer.
+                    found = true;
+                    s.header.clear();
+                    s.footer.clear();
+                }
                 "oddHeader" => text_of = Some("header"),
                 "oddFooter" => text_of = Some("footer"),
                 _ => {}
@@ -274,9 +280,37 @@ fn breaks_xml(element: &str, breaks: &[u32], max: u32) -> Option<String> {
 }
 
 /// The worksheet elements written for an edited setup, by element name; None removes the element.
+/// `<headerFooter>` for an edited setup. The original element is kept when its
+/// header and footer are unchanged (it may hold first-page or even-page
+/// variants the app does not edit); an empty one keeps a cleared footer
+/// cleared when the file is opened again.
+fn header_footer_xml(setup: &PageSetup, original: Option<&str>) -> String {
+    if let Some(xml) = original {
+        let wrapped = format!("<worksheet>{xml}</worksheet>");
+        if let Ok(Some(old)) = read_page_setup(&wrapped) {
+            if old.header == setup.header && old.footer == setup.footer {
+                return xml.to_string();
+            }
+        }
+    }
+    let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let mut xml = String::from("<headerFooter>");
+    if !setup.header.is_empty() {
+        xml.push_str(&format!("<oddHeader>{}</oddHeader>", escape(&setup.header)));
+    }
+    if !setup.footer.is_empty() {
+        xml.push_str(&format!("<oddFooter>{}</oddFooter>", escape(&setup.footer)));
+    }
+    if xml.len() == "<headerFooter>".len() {
+        return "<headerFooter/>".into();
+    }
+    xml + "</headerFooter>"
+}
+
 pub(crate) fn page_elements(
     setup: &PageSetup,
     original_page_setup: Option<&str>,
+    original_header_footer: Option<&str>,
 ) -> Vec<(&'static str, Option<String>)> {
     let m = &setup.margins;
     let print_options =
@@ -308,6 +342,7 @@ pub(crate) fn page_elements(
             )),
         ),
         ("pageSetup", Some(page_setup_tag(setup, original_page_setup))),
+        ("headerFooter", Some(header_footer_xml(setup, original_header_footer))),
         ("rowBreaks", breaks_xml("rowBreaks", &setup.row_breaks, 16383)),
         ("colBreaks", breaks_xml("colBreaks", &setup.col_breaks, 1_048_575)),
     ]

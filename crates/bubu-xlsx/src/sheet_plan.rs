@@ -97,12 +97,15 @@ pub(crate) fn apply_plan(copied: &mut Copied, plan: &SheetPlan) {
 
 /// Replaces the print elements copied from the file by those of an edited setup.
 fn apply_page(copied: &mut Copied, setup: &PageSetup) {
-    let p = index_of("pageSetup");
-    let original = copied
-        .iter()
-        .find(|(_, idx, _)| *idx == p)
-        .map(|(_, _, xml)| xml.clone());
-    for (element, xml) in page_elements(setup, original.as_deref()) {
+    let original = |name: &str| {
+        let i = index_of(name);
+        copied
+            .iter()
+            .find(|(_, idx, _)| *idx == i)
+            .map(|(_, _, xml)| xml.clone())
+    };
+    let (page_setup, header_footer) = (original("pageSetup"), original("headerFooter"));
+    for (element, xml) in page_elements(setup, page_setup.as_deref(), header_footer.as_deref()) {
         let i = index_of(element);
         copied.retain(|(_, idx, _)| *idx != i);
         if let Some(xml) = xml {

@@ -100,7 +100,7 @@ impl Default for Margins {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageSetup {
     pub paper: Paper,
@@ -114,14 +114,37 @@ pub struct PageSetup {
     pub row_breaks: Vec<u32>,
     /// Manual breaks: a new page starts after each of these columns (1-based), ascending.
     pub col_breaks: Vec<u32>,
-    /// Excel header and footer codes (`&L`, `&C`, `&R`, `&P`, `&N`...); read
-    /// from the file for printing, not edited in the app.
+    /// Excel header and footer codes (`&L`, `&C`, `&R`, `&P`, `&N`...). A sheet
+    /// with no `<headerFooter>` in its file gets DEFAULT_FOOTER; the user can
+    /// change or clear it in the page setup dialog.
     #[serde(default)]
     pub header: String,
     #[serde(default)]
     pub footer: String,
     /// Number of the first page; None for automatic (1).
     pub first_page_number: Option<u32>,
+}
+
+/// Footer of a sheet that has none in its file: "Trang 1 / 5" centred.
+pub const DEFAULT_FOOTER: &str = "&CTrang &P / &N";
+
+impl Default for PageSetup {
+    fn default() -> Self {
+        Self {
+            paper: Paper::default(),
+            orientation: Orientation::default(),
+            scaling: Scaling::default(),
+            margins: Margins::default(),
+            center_horizontally: false,
+            center_vertically: false,
+            gridlines: false,
+            row_breaks: Vec::new(),
+            col_breaks: Vec::new(),
+            header: String::new(),
+            footer: DEFAULT_FOOTER.to_string(),
+            first_page_number: None,
+        }
+    }
 }
 
 impl PageSetup {
