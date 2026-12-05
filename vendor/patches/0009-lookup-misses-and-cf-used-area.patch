@@ -1,0 +1,223 @@
+diff --git a/src/conditional_formatting.rs b/src/conditional_formatting.rs
+index 921f836..cbabdcd 100644
+--- a/src/conditional_formatting.rs
++++ b/src/conditional_formatting.rs
+@@ -143,14 +143,32 @@ impl<'a> Model<'a> {
+             let mut cfs = self.workbook.worksheets[sheet_idx]
+                 .conditional_formatting
+                 .clone();
++            if cfs.is_empty() {
++                continue;
++            }
++            // Bubu patch 0009: a rule over B2:B1048576 visits only the rows that
++            // hold cells. Beyond the used area every cell is empty and holds no
++            // style, so the app draws nothing there whatever the rule says, and
++            // no rule counts empty cells into another cell's result (duplicates,
++            // averages, ranks, scales and bars all skip them). The areas are
++            // cut short, never dropped: a formula is relative to the top-left
++            // of all of them. Blanks and NoErrors, which match empty cells, and
++            // are cheap per cell, keep their whole ranges.
++            let (max_row, max_column) = self.used_area(sheet_idx as u32).unwrap_or((0, 0));
+             // Lower priority number = higher priority; process high-priority first so that
+             // the first writer into cf_cache wins.
+             cfs.sort_by_key(|cf| cf.priority);
+             for cf in cfs {
+-                let ranges = parse_sqref(&cf.range);
++                let mut ranges = parse_sqref(&cf.range);
+                 if ranges.is_empty() {
+                     continue;
+                 }
++                if !matches!(cf.cf_rule, CfRule::Blanks { .. } | CfRule::NoErrors { .. }) {
++                    for (_, _, r2, c2) in ranges.iter_mut() {
++                        *r2 = (*r2).min(max_row);
++                        *c2 = (*c2).min(max_column);
++                    }
++                }
+                 self.apply_cf_rule(sheet_idx as u32, &cf.cf_rule, &ranges);
+             }
+         }
+diff --git a/src/evaluation.rs b/src/evaluation.rs
+index 8938908..392405f 100644
+--- a/src/evaluation.rs
++++ b/src/evaluation.rs
+@@ -390,6 +390,8 @@ pub(crate) struct Evaluation {
+     /// loop, or by the driver when an anchor's spill contradicts its own inputs;
+     /// the latter survive restarts within one evaluation.
+     pub(crate) circular: HashSet<CellKey, KeyBuild>,
++    /// Bubu patch 0009: formula cells whose exact lookup missed (`lookup_misses.rs`).
++    pub(crate) lookup_misses: HashSet<CellKey, KeyBuild>,
+     /// What formulas saw at the positions they read in the current pass, and
+     /// the root of the recursion the read was made in (the cell the driver was
+     /// evaluating at the time), one record per kind.
+@@ -473,6 +475,7 @@ impl Default for Evaluation {
+             stack: Vec::new(),
+             root: None,
+             circular: HashSet::default(),
++            lookup_misses: HashSet::default(),
+             seen: HashMap::default(),
+             seen_ranges: Vec::new(),
+             restart: None,
+@@ -771,6 +774,7 @@ impl<'a> Model<'a> {
+         state.in_pass = true;
+         // dynamic links (HYPERLINK) are rebuilt on every evaluation
+         self.links.clear();
++        self.evaluation.lookup_misses.clear();
+         self.clear_variable_stack();
+         self.clear_lambdas();
+ 
+@@ -992,6 +996,10 @@ impl<'a> Model<'a> {
+         if !self.links.is_empty() {
+             self.links.remove(&key);
+         }
++        // Same for the lookups that missed (Bubu patch 0009).
++        if !self.evaluation.lookup_misses.is_empty() {
++            self.evaluation.lookup_misses.remove(&key);
++        }
+         self.evaluation.depth += 1;
+         let result = if self.evaluation.circular.contains(&key) {
+             circular_reference(cell_reference)
+diff --git a/src/functions/lookup_and_reference/mod.rs b/src/functions/lookup_and_reference/mod.rs
+index 25ba811..6ba0638 100644
+--- a/src/functions/lookup_and_reference/mod.rs
++++ b/src/functions/lookup_and_reference/mod.rs
+@@ -476,6 +476,7 @@ impl<'a> Model<'a> {
+                             Box::new(move |_| false)
+                         }
+                     } else {
++                        let target = target.clone();
+                         Box::new(move |x| values_are_equal(x, &target))
+                     };
+                 for (l, value) in values.iter().enumerate() {
+@@ -483,6 +484,7 @@ impl<'a> Model<'a> {
+                         return CalcResult::Number(l as f64 + 1.0);
+                     }
+                 }
++                self.note_lookup_miss(&target, cell);
+                 CalcResult::Error {
+                     error: Error::NA,
+                     origin: cell,
+@@ -568,6 +570,9 @@ impl<'a> Model<'a> {
+                 .find(|&column| matches(&table.get(self, 0, column, cell)))
+                 .map(|column| column as usize)
+         };
++        if found.is_none() && !is_sorted {
++            self.note_lookup_miss(&lookup_value, cell);
++        }
+         match found {
+             Some(column) => table.get(self, row_index - 1, column as i32, cell),
+             None => CalcResult::Error {
+@@ -684,6 +689,9 @@ impl<'a> Model<'a> {
+         };
+         // Below the used area every cell is empty, and MATCH never matches an
+         // empty cell (an empty target is refused before).
++        if found.is_none() {
++            self.note_lookup_miss(target, cell);
++        }
+         match found {
+             Some(offset) => CalcResult::Number(offset as f64 + 1.0),
+             None => CalcResult::Error {
+@@ -754,6 +762,9 @@ impl<'a> Model<'a> {
+         } else {
+             self.exact_row(&lookup_value, &table, cell)
+         };
++        if found.is_none() && !is_sorted {
++            self.note_lookup_miss(&lookup_value, cell);
++        }
+         match found {
+             Some(row) => table.get(self, row as i32, column_index - 1, cell),
+             None => CalcResult::Error {
+diff --git a/src/functions/lookup_misses.rs b/src/functions/lookup_misses.rs
+new file mode 100644
+index 0000000..1a3d82d
+--- /dev/null
++++ b/src/functions/lookup_misses.rs
+@@ -0,0 +1,51 @@
++//! Bubu patch 0009: the formulas whose exact lookup did not find its key.
++//!
++//! A ledger joins tables with `IFNA(VLOOKUP(code, List!$A:$C, 2, 0), "")`:
++//! a code missing from the list shows as an empty cell, not as #N/A, so the
++//! result alone cannot tell a missing key. Each exact VLOOKUP, HLOOKUP,
++//! MATCH(..., 0) and XLOOKUP that finds nothing puts the formula cell it runs
++//! in on record, whatever wraps it. An empty key is not a miss: rows prepared
++//! in advance look up an empty code.
++//!
++//! The record is rebuilt with the values: a full pass starts from nothing, and
++//! a formula that runs again (a partial pass, or an unwind) first drops its own
++//! entry, like the links of HYPERLINK.
++
++use crate::calc_result::CalcResult;
++use crate::expressions::types::CellReferenceIndex;
++use crate::model::Model;
++
++impl Model<'_> {
++    /// Puts `cell` on record when an exact lookup of `key` found nothing.
++    /// Only within a pass: conditional formatting and formula helpers also
++    /// run lookups, on behalf of cells that do not hold them.
++    pub(crate) fn note_lookup_miss(&mut self, key: &CalcResult, cell: CellReferenceIndex) {
++        if !self.evaluation.in_pass {
++            return;
++        }
++        let empty = match key {
++            CalcResult::EmptyCell | CalcResult::EmptyArg => true,
++            CalcResult::String(s) => s.is_empty(),
++            _ => false,
++        };
++        if !empty {
++            self.evaluation
++                .lookup_misses
++                .insert((cell.sheet, cell.row, cell.column));
++        }
++    }
++
++    /// The formula cells whose exact lookup missed in the last evaluation,
++    /// in sheet, row, column order. A cell whose formula was removed since
++    /// may still be listed: callers check that it holds a formula.
++    pub fn lookup_misses(&self) -> Vec<CellReferenceIndex> {
++        let mut cells: Vec<_> = self
++            .evaluation
++            .lookup_misses
++            .iter()
++            .map(|&(sheet, row, column)| CellReferenceIndex { sheet, row, column })
++            .collect();
++        cells.sort_by_key(|c| (c.sheet, c.row, c.column));
++        cells
++    }
++}
+diff --git a/src/functions/mod.rs b/src/functions/mod.rs
+index a1d11e6..72c75f5 100644
+--- a/src/functions/mod.rs
++++ b/src/functions/mod.rs
+@@ -9,6 +9,7 @@ use crate::{
+ 
+ pub(crate) mod binary_search;
+ pub(crate) mod column_index;
++mod lookup_misses;
+ mod database;
+ pub(crate) mod date_and_time;
+ mod engineering;
+diff --git a/src/functions/xlookup.rs b/src/functions/xlookup.rs
+index 394ff94..ffefb9e 100644
+--- a/src/functions/xlookup.rs
++++ b/src/functions/xlookup.rs
+@@ -269,6 +269,7 @@ impl<'a> Model<'a> {
+                         };
+                         match search_mode {
+                             SearchMode::StartAtFirstItem | SearchMode::StartAtLastItem => {
++                                let exact = match_mode == MatchMode::ExactMatch;
+                                 let array = &self.prepare_array(&left, &right, is_row_vector);
+                                 match linear_search(&lookup_value, array, search_mode, match_mode) {
+                                     Some(index) => {
+@@ -282,7 +283,12 @@ impl<'a> Model<'a> {
+                                             column: result_left.column + column_index,
+                                         })
+                                     }
+-                                    None => if_not_found,
++                                    None => {
++                                        if exact {
++                                            self.note_lookup_miss(&lookup_value, cell);
++                                        }
++                                        if_not_found
++                                    }
+                                 }
+                             }
+                             SearchMode::BinarySearchAscending

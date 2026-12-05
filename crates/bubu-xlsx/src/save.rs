@@ -54,6 +54,7 @@ pub fn save_workbook(engine: &Engine, original: Option<&Path>, target: &Path) ->
         .map(|(i, s)| SheetPlan {
             original: engine.original_sheet_name(s.id).map(str::to_string),
             auto_filter: filter_plan(engine, i as u32),
+            validations: engine.validations(i as u32),
             name: s.name,
             tab_color: s.color,
         })

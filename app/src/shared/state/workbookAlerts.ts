@@ -6,7 +6,7 @@ import { showAlert } from "./alerts";
 const t = vi.alerts;
 
 /** A formula that was not written. Resolves true if the user wants to fix it. */
-export async function formulaRefused(issue: Exclude<FormulaIssue, { kind: "circular" }>, text: string): Promise<boolean> {
+export async function formulaRefused(issue: Extract<FormulaIssue, { kind: "syntax" | "missingSheet" }>, text: string): Promise<boolean> {
   if (issue.kind === "missingSheet") {
     // The formula was not written: reopen it so the sheet name can be corrected (Esc drops it).
     await showAlert({
@@ -29,6 +29,48 @@ export async function formulaRefused(issue: Exclude<FormulaIssue, { kind: "circu
     ],
   });
   return answer === "fix";
+}
+
+/** A value refused by the cell's data validation. Resolves "force" to write it anyway
+ *  (warning/information rules only), "retry" to edit it again, null to drop it. */
+export async function validationRefused(issue: Extract<FormulaIssue, { kind: "invalid" }>): Promise<"force" | "retry" | null> {
+  const message = issue.message || t.invalid;
+  const title = issue.title || t.invalidTitle;
+  if (issue.style === "stop") {
+    const answer = await showAlert({
+      icon: "error",
+      title,
+      message,
+      buttons: [
+        { id: "cancel", label: t.cancel },
+        { id: "retry", label: t.retry, primary: true },
+      ],
+    });
+    return answer === "retry" ? "retry" : null;
+  }
+  if (issue.style === "warning") {
+    const answer = await showAlert({
+      icon: "warn",
+      title,
+      message: `${message} ${t.invalidWarn}`,
+      buttons: [
+        { id: "cancel", label: t.cancel },
+        { id: "retry", label: t.no },
+        { id: "force", label: t.yes, primary: true },
+      ],
+    });
+    return answer === "cancel" ? null : answer;
+  }
+  const answer = await showAlert({
+    icon: "info",
+    title,
+    message,
+    buttons: [
+      { id: "cancel", label: t.cancel },
+      { id: "force", label: t.ok, primary: true },
+    ],
+  });
+  return answer === "force" ? "force" : null;
 }
 
 /** The formula just written in `cell` is part of a circular reference. Resolves true to go to the cell. */

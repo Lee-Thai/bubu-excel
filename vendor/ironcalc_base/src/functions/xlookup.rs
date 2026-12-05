@@ -269,6 +269,7 @@ impl<'a> Model<'a> {
                         };
                         match search_mode {
                             SearchMode::StartAtFirstItem | SearchMode::StartAtLastItem => {
+                                let exact = match_mode == MatchMode::ExactMatch;
                                 let array = &self.prepare_array(&left, &right, is_row_vector);
                                 match linear_search(&lookup_value, array, search_mode, match_mode) {
                                     Some(index) => {
@@ -282,7 +283,12 @@ impl<'a> Model<'a> {
                                             column: result_left.column + column_index,
                                         })
                                     }
-                                    None => if_not_found,
+                                    None => {
+                                        if exact {
+                                            self.note_lookup_miss(cell);
+                                        }
+                                        if_not_found
+                                    }
                                 }
                             }
                             SearchMode::BinarySearchAscending

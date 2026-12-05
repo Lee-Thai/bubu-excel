@@ -1,4 +1,7 @@
 // Data types exchanged with Rust (must match app/src-tauri/src/commands.rs).
+import type { CellRef, CondFormat, CondHighlight, CondRule, DataBar, ErrorStyle, FindArgs, Found, ListItem, LookupMisses, Replaced, Validation } from "./rulesTypes";
+
+export type * from "./rulesTypes";
 
 export type CellKind = "number" | "text" | "bool" | "error" | "empty";
 
@@ -13,6 +16,8 @@ export interface CellView {
   style: number;
   /** Colour picked by the number format, e.g. [Red]. */
   color?: string;
+  /** Data bar from conditional formatting. */
+  bar?: DataBar;
 }
 
 /** Cells of a range plus the styles they use (must match commands.rs RangeData). */
@@ -131,8 +136,13 @@ export interface OpenedView {
 
 export type SavedView = OpenedView;
 
-/** Why a typed formula was refused (syntax, missingSheet) or a warning after writing it (circular). */
-export type FormulaIssue = { kind: "syntax" } | { kind: "missingSheet"; sheet: string } | { kind: "circular" };
+/** Why a typed value was refused (syntax, missingSheet, invalid) or a warning after writing it (circular). */
+export type FormulaIssue =
+  | { kind: "syntax" }
+  | { kind: "missingSheet"; sheet: string }
+  | { kind: "circular" }
+  /** Refused by the cell's data validation; for warning/information the user may write it anyway (`force`). */
+  | { kind: "invalid"; style: ErrorStyle; title: string; message: string };
 
 export interface ValueView {
   kind: "empty" | "number" | "text" | "bool" | "error";
@@ -202,7 +212,8 @@ export interface Backend {
   /** Native OK/cancel question; true when the user picks OK. */
   askConfirm(message: string, ok: string, cancel: string): Promise<boolean>;
   getCellInput(sheet: number, row: number, col: number): Promise<string>;
-  setCell(sheet: number, row: number, col: number, input: string): Promise<FormulaIssue | null>;
+  /** `force` writes a value that a warning/information validation rule refused. */
+  setCell(sheet: number, row: number, col: number, input: string, force?: boolean): Promise<FormulaIssue | null>;
   clearRanges(sheet: number, ranges: RangeArg[]): Promise<void>;
   selectionStats(sheet: number, ranges: RangeArg[]): Promise<StatsView>;
   /** Shows the xlsx file dialog and opens the file; null if cancelled. */
@@ -248,6 +259,19 @@ export interface Backend {
   filterValues(sheet: number, col: number): Promise<FilterValue[]>;
   /** Hides rows showing `hidden` in column `col` (empty clears the column's criteria). */
   filterColumn(sheet: number, col: number, hidden: string[]): Promise<void>;
+  condFormats(sheet: number): Promise<CondFormat[]>;
+  addCondFormat(sheet: number, ranges: RangeArg[], rule: CondRule, highlight: CondHighlight): Promise<void>;
+  deleteCondFormat(sheet: number, index: number): Promise<void>;
+  validations(sheet: number): Promise<Validation[]>;
+  validationAt(sheet: number, row: number, col: number): Promise<Validation | null>;
+  /** Puts `rule` on the ranges, or removes their validation when null. */
+  setValidation(sheet: number, ranges: RangeArg[], rule: Validation | null): Promise<void>;
+  /** The ▾ list of a cell, or null. */
+  validationList(sheet: number, row: number, col: number): Promise<ListItem[] | null>;
+  lookupMisses(sheet: number): Promise<LookupMisses>;
+  findCells(sheets: number[], query: string, opts: FindArgs): Promise<Found>;
+  /** Replaces in `cells`, or in every match of `sheets` when null. */
+  replaceCells(sheets: number[], cells: CellRef[] | null, query: string, replacement: string, opts: FindArgs): Promise<Replaced>;
   historyState(): Promise<HistoryView>;
   /** Undoes the last edit; false if there was nothing to undo. */
   undo(): Promise<boolean>;

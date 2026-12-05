@@ -3,6 +3,7 @@
 // formatting applied. The real logic lives in Rust.
 import type { Backend, CellStyle, CellView, LayoutView, RangeArg, SheetInfo } from "./types";
 import { applyFilter, filterValues, region, sortBook, type DataBook } from "./mockData";
+import { mockRules } from "./mockRules";
 import { DEFAULT_STYLE, formatMock, inRange, kindOf, overlaps, patched, shiftBook } from "./mockBook";
 
 export function createMockBackend(): Backend {
@@ -51,7 +52,18 @@ export function createMockBackend(): Backend {
     return { view: { row, col, text: f.text, kind, style: 0, color: f.color }, style };
   };
 
+  const rules = mockRules(
+    (sheet) => [...(wb.sheets[sheet]?.book.cells.values() ?? [])],
+    (c, input) => {
+      const target = wb.sheets[c.sheet]?.book.cells;
+      if (!target) return;
+      if (input) target.set(key(c.row, c.col), { row: c.row, col: c.col, input });
+      else target.delete(key(c.row, c.col));
+    },
+  );
+
   return {
+    ...rules,
     async sheetList(): Promise<SheetInfo[]> {
       return wb.sheets.map((s, index) => ({ index, id: s.id, name: s.name, hidden: s.hidden, color: s.color }));
     },

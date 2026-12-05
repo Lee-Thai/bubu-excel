@@ -1,8 +1,11 @@
 //! What the save changes in each worksheet besides putting back the dropped
 //! settings: the tab colour and the AutoFilter (IronCalc writes neither).
 
+use bubu_model::Validation;
+
 use crate::autofilter::{filter_xml, FilterPlan};
 use crate::restore::{Copied, Slot, COPIED};
+use crate::validations::validations_xml;
 
 /// One worksheet of the saved file.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -15,6 +18,8 @@ pub struct SheetPlan {
     pub tab_color: Option<String>,
     /// AutoFilter, None for none (the original file's one is not copied).
     pub auto_filter: Option<FilterPlan>,
+    /// Data validation rules (the original file's ones are not copied).
+    pub validations: Vec<Validation>,
 }
 
 fn index_of(element: &str) -> usize {
@@ -72,6 +77,12 @@ pub(crate) fn apply_plan(copied: &mut Copied, plan: &SheetPlan) {
     if let Some(plan) = &plan.auto_filter {
         copied.push((Slot::AfterData, f, filter_xml(plan)));
     }
+    let v = index_of("dataValidations");
+    copied.retain(|(_, idx, _)| *idx != v);
+    if let Some(xml) = validations_xml(&plan.validations) {
+        copied.push((Slot::Validations, v, xml));
+    }
+    copied.sort_by_key(|(_, idx, _)| *idx);
 }
 
 #[cfg(test)]

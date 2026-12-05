@@ -22,7 +22,8 @@ impl Engine {
             }
             .map_err(EngineError::Engine)?;
             e.structure_changed();
-            e.shift_filter(sheet, axis, at as u32, count as i64)
+            e.shift_filter(sheet, axis, at as u32, count as i64)?;
+            e.shift_validations(sheet, axis, at as u32, count as i64)
         })
     }
 
@@ -33,7 +34,8 @@ impl Engine {
                 .delete_keeping_refs(sheet, axis == Axis::Rows, at as i32, count as i32)
                 .map_err(EngineError::Engine)?;
             e.structure_changed();
-            e.shift_filter(sheet, axis, at, -(count as i64))
+            e.shift_filter(sheet, axis, at, -(count as i64))?;
+            e.shift_validations(sheet, axis, at, -(count as i64))
         })
     }
 

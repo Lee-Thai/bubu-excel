@@ -21,6 +21,9 @@ Workbook không có mảng động thì không cần ghi những thông tin đó
 - `vendor/patches/0006-column-index-for-lookups-and-criteria.patch` (Sprint 6): chỉ mục theo cột dùng trong một lượt tính cho VLOOKUP/MATCH tìm chính xác và COUNTIF(S)/SUMIF(S)/AVERAGEIF(S) so bằng; VLOOKUP/MATCH chỉ đọc phần cột có dữ liệu; đo vùng dữ liệu của sheet một lần mỗi lượt. Chi tiết ở decisions/0015.
 - `vendor/patches/0007-excel-results-for-stdeva-convert-valuetotext.patch` (Sprint 6): sửa 3 chỗ IronCalc tính khác Excel, tìm ra khi so bảng test hàm (bubu-functions) với LibreOffice: STDEVA/STDEVPA/VARA/VARPA tính TRUE/FALSE và chữ dạng số gõ thẳng làm đối số (chữ khác số thì #VALUE!); CONVERT độ C dùng 273,15 thay vì 273,5; VALUETOTEXT nhận tham số định dạng 0/1 (1 thì chữ được bọc ngoặc kép). Test `fn_convert` của IronCalc vốn mong đợi kết quả sai (68 °F = 19,65 °C) nên sửa thành 20 như Excel.
 - `vendor/patches/0008-whole-column-test-with-dynamic-array.patch` (Sprint 6): test `a_whole_column_read_records_one_rectangle` của IronCalc thêm một ô SEQUENCE. Từ patch 0001, việc ghi lại vùng đã đọc chỉ bật khi workbook có mảng động, nên test cũ (không có mảng động) không còn gì để kiểm và báo lỗi. Code không đổi.
+- `vendor/patches/0009-lookup-misses-and-cf-used-area.patch` (Sprint 7): ghi lại công thức tra cứu chính xác không tìm thấy khoá (file mới `src/functions/lookup_misses.rs`); tính CF chỉ trong vùng có dữ liệu. Chi tiết ở decisions/0017.
+- `vendor/patches/0010-formula-evaluation-for-data-validation.patch` (Sprint 7): file mới `src/bubu_validation.rs`, tính giá trị gõ vào và công thức tại một ô mà không ghi, dùng cho kiểm tra dữ liệu (decisions/0017).
+- `vendor/patches/0011-empty-key-and-empty-cells-in-exact-lookups.patch` (Sprint 7): VLOOKUP/HLOOKUP tìm chính xác với khoá rỗng trả #N/A, ô trống không còn khớp khoá 0 hay khoá rỗng, như Excel và LibreOffice; khoá rỗng tính là không khớp khoá. Chi tiết ở decisions/0017.
 - `crates/bubu-engine/src/deps.rs`: đồ thị phụ thuộc dựng từ `parsed_formulas`. Ô có OFFSET, INDIRECT, TODAY, NOW, RAND, CELL, INFO, tên định nghĩa, bảng, vùng ghép `A1:INDEX(...)` thì luôn tính lại. Khi công thức thêm, đổi hay mất thì đồ thị dựng lại khi cần (khoảng 3 ms cho file công nợ).
 
 ## Kết quả (bản release, M1)
@@ -37,7 +40,7 @@ Test trong `crates/bubu-engine/src/tests_recalc.rs` so tính lại một phần 
 2. Đổi `ironcalc = "<phiên bản>"` trong Cargo.toml.
 3. Chạy `cargo test --workspace`, `bubu-cli recalc` và `bubu-cli compare` trên 2 file mẫu.
 
-Bộ test riêng của ironcalc_base (chạy trong bản chép ra ngoài workspace, `cargo test --lib`): mọi test đạt (Sprint 6, 2765 test). `test_to_from_bytes::errors` trước đây lỗi cả ở bản gốc, nay đã đạt.
+Bộ test riêng của ironcalc_base (chạy trong bản chép ra ngoài workspace, `cargo test --lib`): mọi test đạt (Sprint 7, 2765 test). `test_to_from_bytes::errors` trước đây lỗi cả ở bản gốc, nay đã đạt.
 
 Có thể gửi bản sửa lên IronCalc (PR công khai) để khỏi phải giữ patch. Việc này chỉ làm khi chủ dự án đồng ý.
 

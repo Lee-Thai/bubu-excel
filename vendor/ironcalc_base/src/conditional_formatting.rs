@@ -143,13 +143,31 @@ impl<'a> Model<'a> {
             let mut cfs = self.workbook.worksheets[sheet_idx]
                 .conditional_formatting
                 .clone();
+            if cfs.is_empty() {
+                continue;
+            }
+            // Bubu patch 0009: a rule over B2:B1048576 visits only the rows that
+            // hold cells. Beyond the used area every cell is empty and holds no
+            // style, so the app draws nothing there whatever the rule says, and
+            // no rule counts empty cells into another cell's result (duplicates,
+            // averages, ranks, scales and bars all skip them). The areas are
+            // cut short, never dropped: a formula is relative to the top-left
+            // of all of them. Blanks and NoErrors, which match empty cells, and
+            // are cheap per cell, keep their whole ranges.
+            let (max_row, max_column) = self.used_area(sheet_idx as u32).unwrap_or((0, 0));
             // Lower priority number = higher priority; process high-priority first so that
             // the first writer into cf_cache wins.
             cfs.sort_by_key(|cf| cf.priority);
             for cf in cfs {
-                let ranges = parse_sqref(&cf.range);
+                let mut ranges = parse_sqref(&cf.range);
                 if ranges.is_empty() {
                     continue;
+                }
+                if !matches!(cf.cf_rule, CfRule::Blanks { .. } | CfRule::NoErrors { .. }) {
+                    for (_, _, r2, c2) in ranges.iter_mut() {
+                        *r2 = (*r2).min(max_row);
+                        *c2 = (*c2).min(max_column);
+                    }
                 }
                 self.apply_cf_rule(sheet_idx as u32, &cf.cf_rule, &ranges);
             }

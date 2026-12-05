@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 const ALPHABET: &str = "aăâbcdđeêfghijklmnoôơpqrstuưvwxyz";
 
 /// Each vowel with its tones in dictionary order: none, huyền, hỏi, ngã, sắc, nặng.
-const TONED: [&str; 12] = [
+pub(crate) const TONED: [&str; 12] = [
     "aàảãáạ",
     "ăằẳẵắặ",
     "âầẩẫấậ",
@@ -33,7 +33,7 @@ pub struct SortKey {
 }
 
 /// Base letter and tone (0 = none) of a lowercase precomposed character.
-fn split(c: char) -> (char, u8) {
+pub(crate) fn split(c: char) -> (char, u8) {
     for row in TONED {
         if let Some(tone) = row.chars().position(|t| t == c) {
             return (row.chars().next().unwrap_or(c), tone as u8);
@@ -57,7 +57,7 @@ fn weight(c: char) -> u32 {
 }
 
 /// Applies a combining mark (text typed in decomposed form) to the previous letter.
-fn combine(base: char, tone: u8, mark: char) -> Option<(char, u8)> {
+pub(crate) fn combine(base: char, tone: u8, mark: char) -> Option<(char, u8)> {
     let tone_of = |t: u8| Some((base, t));
     match mark {
         '\u{0300}' => tone_of(1),

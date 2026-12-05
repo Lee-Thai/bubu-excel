@@ -101,10 +101,18 @@ impl LookupTable {
 
 /// The test for an exact (unsorted) lookup of `lookup_value`: case-insensitive,
 /// with wildcards for text.
+///
+/// Bubu patch 0011: as in Excel and LibreOffice, an empty key finds nothing and
+/// an empty cell matches no key (`compare_values` reads it as 0 or "").
 fn exact_match(lookup_value: &CalcResult) -> Box<dyn Fn(&CalcResult) -> bool> {
     let CalcResult::String(s) = lookup_value else {
+        if matches!(lookup_value, CalcResult::EmptyCell | CalcResult::EmptyArg) {
+            return Box::new(|_| false);
+        }
         let lookup_value = lookup_value.clone();
-        return Box::new(move |x| compare_values(x, &lookup_value) == 0);
+        return Box::new(move |x| {
+            !matches!(x, CalcResult::EmptyCell) && compare_values(x, &lookup_value) == 0
+        });
     };
     let target = s.to_lowercase();
     // Without wildcards no regex is needed, nor a lowercase copy of every cell.
@@ -405,13 +413,6 @@ impl<'a> Model<'a> {
         if target.is_error() {
             return target;
         }
-        if matches!(target, CalcResult::EmptyCell) {
-            return CalcResult::Error {
-                error: Error::NA,
-                origin: cell,
-                message: "Cannot match empty cell".to_string(),
-            };
-        }
         let match_type = if args.len() == 3 {
             match self.get_number(&args[2], cell) {
                 Ok(v) => v as i32,
@@ -420,6 +421,17 @@ impl<'a> Model<'a> {
         } else {
             1
         };
+        if matches!(target, CalcResult::EmptyCell) {
+            // Bubu patch 0011: an exact MATCH of an empty key is a miss too.
+            if match_type == 0 {
+                self.note_lookup_miss(cell);
+            }
+            return CalcResult::Error {
+                error: Error::NA,
+                origin: cell,
+                message: "Cannot match empty cell".to_string(),
+            };
+        }
         let match_range = self.evaluate_node_in_context(&args[1], cell);
 
         // Bubu patch 0006: exact match in one column, without reading the
@@ -476,6 +488,7 @@ impl<'a> Model<'a> {
                             Box::new(move |_| false)
                         }
                     } else {
+                        let target = target.clone();
                         Box::new(move |x| values_are_equal(x, &target))
                     };
                 for (l, value) in values.iter().enumerate() {
@@ -483,6 +496,7 @@ impl<'a> Model<'a> {
                         return CalcResult::Number(l as f64 + 1.0);
                     }
                 }
+                self.note_lookup_miss(cell);
                 CalcResult::Error {
                     error: Error::NA,
                     origin: cell,
@@ -568,6 +582,9 @@ impl<'a> Model<'a> {
                 .find(|&column| matches(&table.get(self, 0, column, cell)))
                 .map(|column| column as usize)
         };
+        if found.is_none() && !is_sorted {
+            self.note_lookup_miss(cell);
+        }
         match found {
             Some(column) => table.get(self, row_index - 1, column as i32, cell),
             None => CalcResult::Error {
@@ -684,6 +701,9 @@ impl<'a> Model<'a> {
         };
         // Below the used area every cell is empty, and MATCH never matches an
         // empty cell (an empty target is refused before).
+        if found.is_none() {
+            self.note_lookup_miss(cell);
+        }
         match found {
             Some(offset) => CalcResult::Number(offset as f64 + 1.0),
             None => CalcResult::Error {
@@ -754,6 +774,9 @@ impl<'a> Model<'a> {
         } else {
             self.exact_row(&lookup_value, &table, cell)
         };
+        if found.is_none() && !is_sorted {
+            self.note_lookup_miss(cell);
+        }
         match found {
             Some(row) => table.get(self, row as i32, column_index - 1, cell),
             None => CalcResult::Error {

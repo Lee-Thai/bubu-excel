@@ -6,7 +6,7 @@ use std::time::Instant;
 use bubu_engine::Engine;
 use bubu_model::CellValue;
 
-use crate::{cached, diff, formulas, report, Options};
+use crate::{cached, diff, formulas, report, rules, Options};
 
 pub fn run(opts: &Options) -> Result<bool, String> {
     let t0 = Instant::now();
@@ -70,6 +70,8 @@ pub fn run(opts: &Options) -> Result<bool, String> {
     for (code, n) in &errors {
         println!("  {code}: {n}");
     }
+
+    rules::print(&engine)?;
 
     let excel = cached::read(&opts.file)?;
     if excel.sheet_names.len() != engine.sheet_count() {

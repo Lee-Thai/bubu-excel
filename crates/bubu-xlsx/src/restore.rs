@@ -22,6 +22,8 @@ pub(crate) enum Slot {
     BeforeData,
     /// Right after `</sheetData>`.
     AfterData,
+    /// After `<conditionalFormatting>`, before `<hyperlinks>`.
+    Validations,
     /// Before `<extLst` / `</worksheet>`.
     End,
 }
@@ -32,6 +34,7 @@ pub(crate) const COPIED: &[(&str, Slot)] = &[
     ("sheetFormatPr", Slot::BeforeData),
     ("autoFilter", Slot::AfterData),
     ("sortState", Slot::AfterData),
+    ("dataValidations", Slot::Validations),
     ("printOptions", Slot::End),
     ("pageMargins", Slot::End),
     ("pageSetup", Slot::End),
@@ -230,7 +233,13 @@ fn insert_before(xml: &mut String, markers: &[&str], text: &str) -> bool {
 /// sheet already has are left alone.
 fn merge(saved: &str, copied: &[(Slot, usize, String)]) -> String {
     let mut xml = saved.to_string();
-    for slot in [Slot::Start, Slot::BeforeData, Slot::AfterData, Slot::End] {
+    for slot in [
+        Slot::Start,
+        Slot::BeforeData,
+        Slot::AfterData,
+        Slot::Validations,
+        Slot::End,
+    ] {
         let text: String = copied
             .iter()
             .filter(|(s, i, _)| *s == slot && !saved.contains(&format!("<{}", COPIED[*i].0)))
@@ -249,6 +258,9 @@ fn merge(saved: &str, copied: &[(Slot, usize, String)]) -> String {
                 }
                 None => false,
             },
+            // Before what IronCalc writes after the conditional formatting; the
+            // End elements go in after, so they stay behind.
+            Slot::Validations => insert_before(&mut xml, &["<hyperlinks", "<extLst", "</worksheet>"], &text),
             Slot::End => insert_before(&mut xml, &["<extLst", "</worksheet>"], &text),
         };
     }

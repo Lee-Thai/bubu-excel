@@ -36,6 +36,8 @@ export interface DrawInput {
   fillPreview: RangeArg | null;
   /** AutoFilter of the sheet: ▾ buttons on its first row. */
   filter: FilterView | null;
+  /** Rows whose lookup key was not found (tinted). */
+  missRows: Set<number>;
   theme: GridTheme;
 }
 
@@ -200,6 +202,10 @@ function drawHeaders(d: DrawInput, v: VisibleRange) {
     if (rows.size(r) === 0) continue;
     const y = COL_HEADER_H + rows.start(r) - vp.scrollY;
     drawHeaderCell(d, 0, y, ROW_HEADER_W, rows.size(r), String(r), headerState(sel, "row", r));
+    if (d.missRows.has(r)) {
+      d.ctx.fillStyle = d.theme.warn;
+      d.ctx.fillRect(0, y, 3, rows.size(r) - 1);
+    }
   }
 }
 

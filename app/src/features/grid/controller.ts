@@ -13,6 +13,14 @@ import { CELL_PAD, COL_HEADER_H, ROW_HEADER_W, readTheme, type GridTheme } from 
 import { frozenPx, vpForCell } from "./panes";
 import { fetchRegion, isFresh, layoutParts, loadSheetView, sheetKey, type SheetView } from "./sheetViews";
 import { Prefetcher } from "./prefetch";
+import { useLookupMisses } from "../rules/lookupMisses";
+
+const NO_ROWS = new Set<number>();
+
+function missRowsOf(sheet: number): Set<number> {
+  const m = useLookupMisses.getState();
+  return m.sheet === sheet ? m.set : NO_ROWS;
+}
 
 /** Browsers cap the size of scroll elements, so the scrollbar is scaled when the sheet is too tall. */
 const MAX_SCROLL_PX = 10_000_000;
@@ -34,6 +42,8 @@ export class GridController {
   scroller: HTMLDivElement | null = null;
   spacer: HTMLDivElement | null = null;
   editor: HTMLInputElement | null = null;
+  /** Data validation box over the active cell (ValidationCue). */
+  cue: HTMLDivElement | null = null;
   private theme: GridTheme | null = null;
   private frame = 0;
   private fetchKey = "";
@@ -242,6 +252,7 @@ export class GridController {
       copied: st.copied && st.copied.sheet === st.sheet ? st.copied.range : null,
       fillPreview: this.fillPreview,
       filter: this.filter,
+      missRows: missRowsOf(st.sheet),
       theme: this.theme,
     });
     this.positionEditor(ctx);
@@ -296,6 +307,16 @@ export class GridController {
     el.style.top = `${Math.max(r.y, COL_HEADER_H - r.h)}px`;
     el.style.width = `${w}px`;
     el.style.height = `${r.h}px`;
+    const cue = this.cue;
+    if (cue) {
+      // Hidden when the cell is scrolled under the headers.
+      const shown = r.x + r.w > ROW_HEADER_W && r.y + r.h > COL_HEADER_H;
+      cue.style.display = shown ? "" : "none";
+      cue.style.left = `${r.x}px`;
+      cue.style.top = `${r.y}px`;
+      cue.style.width = `${r.w}px`;
+      cue.style.height = `${r.h}px`;
+    }
   }
 
   /** Loads the cells around the visible area if the cache does not have them. */

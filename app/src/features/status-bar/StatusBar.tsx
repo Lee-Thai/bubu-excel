@@ -1,4 +1,4 @@
-// Status bar: mode (Ready/Enter/Edit), the Excel self-check warning, and Count and Sum of the selection.
+// Status bar: mode (Ready/Enter/Edit), the Excel self-check warning, unmatched lookup keys, and Count and Sum of the selection.
 import { useEffect, useState } from "react";
 import { backend } from "../../shared/api/backend";
 import type { StatsView } from "../../shared/api/types";
@@ -6,6 +6,7 @@ import { vi } from "../../shared/i18n/vi";
 import { isSingleCell, selectionRange } from "../../shared/state/selection";
 import { useWorkbook } from "../../shared/state/workbook";
 import { ExcelCheck } from "../excel-check/ExcelCheck";
+import { LookupMissBadge } from "../rules/LookupMissBadge";
 import "./StatusBar.css";
 
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
@@ -54,6 +55,7 @@ export function StatusBar() {
       <span className="status-left">
         <span>{mode}</span>
         <ExcelCheck />
+        <LookupMissBadge />
       </span>
       <span>{parts.join("  ·  ")}</span>
       <span>100%</span>

@@ -1,4 +1,6 @@
-// Vietnamese menu. File: Open, Save, Save As; Edit: undo/redo, clipboard; View: freeze panes; Insert: rows/columns; Format: Format Cells, merge commands; Data: sort, AutoFilter. Other menus get items in later sprints.
+// Vietnamese menu. File: Open, Save, Save As; Edit: undo/redo, clipboard, Find/Replace; View: freeze panes; Insert: rows/columns;
+// Format: Format Cells, merge commands, conditional formatting; Data: sort, AutoFilter, data validation, lookup misses.
+// Other menus get items in later sprints.
 import { useEffect, useRef, useState } from "react";
 import { vi } from "../../shared/i18n/vi";
 import { useWorkbook } from "../../shared/state/workbook";
@@ -8,12 +10,15 @@ import { useFormatDialog } from "../format/dialogState";
 import { copySelection, pasteSelection } from "../clipboard/actions";
 import { freeze, freezeAtActiveCell, insertAtSelection } from "../structure/actions";
 import { sortSelection, toggleFilter } from "../data/actions";
+import { useRulesDialog } from "../rules/dialogs";
+import { goToNextMiss } from "../rules/lookupMisses";
 import "../../shared/ui/menu.css";
 import "./MenuBar.css";
 import { shortcut, type MenuEntry } from "../../shared/ui/menu";
 import { pressClick } from "../../shared/ui/pressClick";
 
 const key = shortcut;
+const rules = () => useRulesDialog.getState();
 
 function entries(menu: string): MenuEntry[] | null {
   const st = () => useWorkbook.getState();
@@ -35,6 +40,8 @@ function entries(menu: string): MenuEntry[] | null {
       { label: m.pasteValues, shortcut: key("V", true), run: () => void pasteSelection("values"), separator: true },
       { label: m.pasteFormulas, run: () => void pasteSelection("formulas") },
       { label: m.pasteFormats, run: () => void pasteSelection("formats") },
+      { label: m.find, shortcut: key("F"), run: () => rules().show("find"), separator: true },
+      { label: m.replace, shortcut: isMac ? "⌃H" : "Ctrl+H", run: () => rules().show("replace") },
     ];
   }
   if (menu === vi.menu[2]) {
@@ -59,6 +66,7 @@ function entries(menu: string): MenuEntry[] | null {
       { label: f.cells, shortcut: key("1"), run: () => useFormatDialog.getState().show() },
       { label: f.merge, run: () => void mergeSelection("center") },
       { label: f.unmerge, run: () => void unmergeSelection() },
+      { label: f.condFormat, run: () => rules().show("condFormat"), separator: true },
     ];
   }
   if (menu === vi.menu[5]) {
@@ -67,6 +75,8 @@ function entries(menu: string): MenuEntry[] | null {
       { label: d.sortAsc, run: () => void sortSelection(false) },
       { label: d.sortDesc, run: () => void sortSelection(true) },
       { label: d.filter, shortcut: key("L", true), run: () => void toggleFilter(), separator: true },
+      { label: d.validation, run: () => rules().show("validation"), separator: true },
+      { label: d.lookupMisses, run: () => goToNextMiss() },
     ];
   }
   return null;
@@ -79,6 +89,8 @@ export function MenuBar() {
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
+      // Presses outside the window (seen at -1,-1 when another app takes focus) keep it open.
+      if (e.clientX < 0 || e.clientY < 0) return;
       if (!ref.current?.contains(e.target as Node)) setOpen(null);
     };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);

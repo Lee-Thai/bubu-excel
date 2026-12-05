@@ -28,7 +28,7 @@ pub struct FilterValue {
 pub(crate) type FilterStep = (u32, Option<AutoFilter>, Option<AutoFilter>);
 
 impl Engine {
-    fn sheet_id(&self, sheet: u32) -> Result<u32> {
+    pub(crate) fn sheet_id(&self, sheet: u32) -> Result<u32> {
         self.model()
             .workbook
             .worksheets

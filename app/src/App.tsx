@@ -20,6 +20,10 @@ import { toggleFilter } from "./features/data/actions";
 import { useFormatDialog } from "./features/format/dialogState";
 import { toggle } from "./features/format/actions";
 import { clearCopied, copySelection, pasteSelection } from "./features/clipboard/actions";
+import { CondFormatDialog } from "./features/cond-format/CondFormatDialog";
+import { ValidationDialog } from "./features/validation/ValidationDialog";
+import { FindPanel } from "./features/find/FindPanel";
+import { useRulesDialog } from "./features/rules/dialogs";
 import "./App.css";
 
 export default function App() {
@@ -43,9 +47,16 @@ export default function App() {
         clearCopied();
         return;
       }
-      if (!mod || e.altKey) return;
       const k = e.key.toLowerCase();
-      const dialogOpen = useFormatDialog.getState().open;
+      const dialogOpen = useFormatDialog.getState().open || useRulesDialog.getState().open !== null;
+      // Replace: ⌃H on Mac (⌘H hides the app), Ctrl+H elsewhere.
+      if (k === "h" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !dialogOpen && !st.editing) {
+        e.preventDefault();
+        e.stopPropagation();
+        useRulesDialog.getState().show("replace");
+        return;
+      }
+      if (!mod || e.altKey) return;
       const run: Record<string, (() => void) | undefined> = {
         o: e.shiftKey ? undefined : () => void st.openFile(),
         s: () => void (e.shiftKey ? st.saveFileAs() : st.saveFile()),
@@ -61,6 +72,7 @@ export default function App() {
         x: e.shiftKey || st.editing || dialogOpen ? undefined : () => void copySelection(true),
         v: st.editing || dialogOpen ? undefined : () => void pasteSelection(e.shiftKey ? "values" : "all"),
         l: !e.shiftKey || st.editing || dialogOpen ? undefined : () => void toggleFilter(),
+        f: e.shiftKey || dialogOpen ? undefined : () => useRulesDialog.getState().show("find"),
       };
       const action = run[k] ?? (e.code === "Digit1" ? run["1"] : undefined);
       if (action) {
@@ -108,6 +120,9 @@ export default function App() {
       <FormatDialog />
       <ContextMenu />
       <FilterPopup />
+      <CondFormatDialog />
+      <ValidationDialog />
+      <FindPanel />
       <AlertDialog />
     </div>
   );

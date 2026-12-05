@@ -1,0 +1,186 @@
+diff --git a/src/functions/lookup_and_reference/mod.rs b/src/functions/lookup_and_reference/mod.rs
+index 6ba0638..c99f3b9 100644
+--- a/src/functions/lookup_and_reference/mod.rs
++++ b/src/functions/lookup_and_reference/mod.rs
+@@ -101,10 +101,18 @@ impl LookupTable {
+ 
+ /// The test for an exact (unsorted) lookup of `lookup_value`: case-insensitive,
+ /// with wildcards for text.
++///
++/// Bubu patch 0011: as in Excel and LibreOffice, an empty key finds nothing and
++/// an empty cell matches no key (`compare_values` reads it as 0 or "").
+ fn exact_match(lookup_value: &CalcResult) -> Box<dyn Fn(&CalcResult) -> bool> {
+     let CalcResult::String(s) = lookup_value else {
++        if matches!(lookup_value, CalcResult::EmptyCell | CalcResult::EmptyArg) {
++            return Box::new(|_| false);
++        }
+         let lookup_value = lookup_value.clone();
+-        return Box::new(move |x| compare_values(x, &lookup_value) == 0);
++        return Box::new(move |x| {
++            !matches!(x, CalcResult::EmptyCell) && compare_values(x, &lookup_value) == 0
++        });
+     };
+     let target = s.to_lowercase();
+     // Without wildcards no regex is needed, nor a lowercase copy of every cell.
+@@ -405,13 +413,6 @@ impl<'a> Model<'a> {
+         if target.is_error() {
+             return target;
+         }
+-        if matches!(target, CalcResult::EmptyCell) {
+-            return CalcResult::Error {
+-                error: Error::NA,
+-                origin: cell,
+-                message: "Cannot match empty cell".to_string(),
+-            };
+-        }
+         let match_type = if args.len() == 3 {
+             match self.get_number(&args[2], cell) {
+                 Ok(v) => v as i32,
+@@ -420,6 +421,17 @@ impl<'a> Model<'a> {
+         } else {
+             1
+         };
++        if matches!(target, CalcResult::EmptyCell) {
++            // Bubu patch 0011: an exact MATCH of an empty key is a miss too.
++            if match_type == 0 {
++                self.note_lookup_miss(cell);
++            }
++            return CalcResult::Error {
++                error: Error::NA,
++                origin: cell,
++                message: "Cannot match empty cell".to_string(),
++            };
++        }
+         let match_range = self.evaluate_node_in_context(&args[1], cell);
+ 
+         // Bubu patch 0006: exact match in one column, without reading the
+@@ -484,7 +496,7 @@ impl<'a> Model<'a> {
+                         return CalcResult::Number(l as f64 + 1.0);
+                     }
+                 }
+-                self.note_lookup_miss(&target, cell);
++                self.note_lookup_miss(cell);
+                 CalcResult::Error {
+                     error: Error::NA,
+                     origin: cell,
+@@ -571,7 +583,7 @@ impl<'a> Model<'a> {
+                 .map(|column| column as usize)
+         };
+         if found.is_none() && !is_sorted {
+-            self.note_lookup_miss(&lookup_value, cell);
++            self.note_lookup_miss(cell);
+         }
+         match found {
+             Some(column) => table.get(self, row_index - 1, column as i32, cell),
+@@ -690,7 +702,7 @@ impl<'a> Model<'a> {
+         // Below the used area every cell is empty, and MATCH never matches an
+         // empty cell (an empty target is refused before).
+         if found.is_none() {
+-            self.note_lookup_miss(target, cell);
++            self.note_lookup_miss(cell);
+         }
+         match found {
+             Some(offset) => CalcResult::Number(offset as f64 + 1.0),
+@@ -763,7 +775,7 @@ impl<'a> Model<'a> {
+             self.exact_row(&lookup_value, &table, cell)
+         };
+         if found.is_none() && !is_sorted {
+-            self.note_lookup_miss(&lookup_value, cell);
++            self.note_lookup_miss(cell);
+         }
+         match found {
+             Some(row) => table.get(self, row as i32, column_index - 1, cell),
+diff --git a/src/functions/lookup_misses.rs b/src/functions/lookup_misses.rs
+index 1a3d82d..c6d1eff 100644
+--- a/src/functions/lookup_misses.rs
++++ b/src/functions/lookup_misses.rs
+@@ -4,35 +4,27 @@
+ //! a code missing from the list shows as an empty cell, not as #N/A, so the
+ //! result alone cannot tell a missing key. Each exact VLOOKUP, HLOOKUP,
+ //! MATCH(..., 0) and XLOOKUP that finds nothing puts the formula cell it runs
+-//! in on record, whatever wraps it. An empty key is not a miss: rows prepared
+-//! in advance look up an empty code.
++//! in on record, whatever wraps it. An empty key is a miss too (patch 0011):
++//! Excel shows #N/A for it, and a row with amounts but no code is an error.
+ //!
+ //! The record is rebuilt with the values: a full pass starts from nothing, and
+ //! a formula that runs again (a partial pass, or an unwind) first drops its own
+ //! entry, like the links of HYPERLINK.
+ 
+-use crate::calc_result::CalcResult;
+ use crate::expressions::types::CellReferenceIndex;
+ use crate::model::Model;
+ 
+ impl Model<'_> {
+-    /// Puts `cell` on record when an exact lookup of `key` found nothing.
++    /// Puts `cell` on record when an exact lookup found nothing.
+     /// Only within a pass: conditional formatting and formula helpers also
+     /// run lookups, on behalf of cells that do not hold them.
+-    pub(crate) fn note_lookup_miss(&mut self, key: &CalcResult, cell: CellReferenceIndex) {
++    pub(crate) fn note_lookup_miss(&mut self, cell: CellReferenceIndex) {
+         if !self.evaluation.in_pass {
+             return;
+         }
+-        let empty = match key {
+-            CalcResult::EmptyCell | CalcResult::EmptyArg => true,
+-            CalcResult::String(s) => s.is_empty(),
+-            _ => false,
+-        };
+-        if !empty {
+-            self.evaluation
+-                .lookup_misses
+-                .insert((cell.sheet, cell.row, cell.column));
+-        }
++        self.evaluation
++            .lookup_misses
++            .insert((cell.sheet, cell.row, cell.column));
+     }
+ 
+     /// The formula cells whose exact lookup missed in the last evaluation,
+diff --git a/src/functions/xlookup.rs b/src/functions/xlookup.rs
+index ffefb9e..2f8ef1d 100644
+--- a/src/functions/xlookup.rs
++++ b/src/functions/xlookup.rs
+@@ -285,7 +285,7 @@ impl<'a> Model<'a> {
+                                     }
+                                     None => {
+                                         if exact {
+-                                            self.note_lookup_miss(&lookup_value, cell);
++                                            self.note_lookup_miss(cell);
+                                         }
+                                         if_not_found
+                                     }
+diff --git a/src/test/lookup_and_reference/test_fn_vlookup.rs b/src/test/lookup_and_reference/test_fn_vlookup.rs
+index c91abbb..0ed0a95 100644
+--- a/src/test/lookup_and_reference/test_fn_vlookup.rs
++++ b/src/test/lookup_and_reference/test_fn_vlookup.rs
+@@ -85,3 +85,29 @@ fn test_vlookup_array_sorted_largest_smaller() {
+     model.evaluate();
+     assert_eq!(model._get_text("A1"), "b");
+ }
++
++// Bubu patch 0011: an empty key finds nothing and an empty cell matches no key,
++// as in Excel and LibreOffice.
++#[test]
++fn test_vlookup_exact_empty_key_and_empty_cells() {
++    let mut model = new_empty_model();
++    // A1 is the empty key. B1:C4 has an empty first cell and a 0.
++    model._set("C1", "blank row");
++    model._set("B2", "x");
++    model._set("C2", "X");
++    model._set("B3", "0");
++    model._set("C3", "zero");
++    model._set("E1", "=VLOOKUP(A1,B1:C4,2,FALSE)");
++    model._set("E2", "=VLOOKUP(0,B1:C4,2,FALSE)");
++    model._set("E3", "=VLOOKUP(0,B1:C2,2,FALSE)");
++    model._set("E4", "=VLOOKUP(A1,B:C,2,FALSE)");
++    model._set("E5", "=HLOOKUP(A1,B1:C2,2,FALSE)");
++    model._set("E6", "=MATCH(A1,B1:B4,0)");
++    model.evaluate();
++    assert_eq!(model._get_text("E1"), "#N/A");
++    assert_eq!(model._get_text("E2"), "zero");
++    assert_eq!(model._get_text("E3"), "#N/A");
++    assert_eq!(model._get_text("E4"), "#N/A");
++    assert_eq!(model._get_text("E5"), "#N/A");
++    assert_eq!(model._get_text("E6"), "#N/A");
++}

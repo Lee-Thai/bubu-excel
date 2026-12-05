@@ -390,6 +390,8 @@ pub(crate) struct Evaluation {
     /// loop, or by the driver when an anchor's spill contradicts its own inputs;
     /// the latter survive restarts within one evaluation.
     pub(crate) circular: HashSet<CellKey, KeyBuild>,
+    /// Bubu patch 0009: formula cells whose exact lookup missed (`lookup_misses.rs`).
+    pub(crate) lookup_misses: HashSet<CellKey, KeyBuild>,
     /// What formulas saw at the positions they read in the current pass, and
     /// the root of the recursion the read was made in (the cell the driver was
     /// evaluating at the time), one record per kind.
@@ -473,6 +475,7 @@ impl Default for Evaluation {
             stack: Vec::new(),
             root: None,
             circular: HashSet::default(),
+            lookup_misses: HashSet::default(),
             seen: HashMap::default(),
             seen_ranges: Vec::new(),
             restart: None,
@@ -771,6 +774,7 @@ impl<'a> Model<'a> {
         state.in_pass = true;
         // dynamic links (HYPERLINK) are rebuilt on every evaluation
         self.links.clear();
+        self.evaluation.lookup_misses.clear();
         self.clear_variable_stack();
         self.clear_lambdas();
 
@@ -991,6 +995,10 @@ impl<'a> Model<'a> {
         // strength of values it never really read; this run decides afresh.
         if !self.links.is_empty() {
             self.links.remove(&key);
+        }
+        // Same for the lookups that missed (Bubu patch 0009).
+        if !self.evaluation.lookup_misses.is_empty() {
+            self.evaluation.lookup_misses.remove(&key);
         }
         self.evaluation.depth += 1;
         let result = if self.evaluation.circular.contains(&key) {
