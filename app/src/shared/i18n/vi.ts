@@ -8,8 +8,8 @@ export const vi = {
     save: "Lưu",
     saveAs: "Lưu thành…",
     pageSetup: "Thiết lập trang…",
-    exportPdf: "Xuất PDF…",
-    exportCsv: "Xuất CSV…",
+    exportPdf: "Xuất PDF",
+    exportCsv: "Xuất CSV",
     print: "In…",
   },
   editMenu: {
