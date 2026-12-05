@@ -109,7 +109,7 @@ function Panel({ replace }: { replace: boolean }) {
   };
   const option = (k: keyof FindArgs, label: string) => (
     <label className="find-check">
-      <input type="checkbox" checked={opts[k]} onChange={(e) => setOpts({ ...opts, [k]: e.target.checked })} />
+      <input type="checkbox" checked={opts[k]} onChange={(e) => (setOpts({ ...opts, [k]: e.target.checked }), setMessage(""))} />
       {label}
     </label>
   );
@@ -140,14 +140,14 @@ function Panel({ replace }: { replace: boolean }) {
       <div className="find-options">
         <label className="fd-field">
           {t.lookIn}
-          <select value={opts.inFormulas ? "f" : "v"} onChange={(e) => setOpts({ ...opts, inFormulas: e.target.value === "f" })} disabled={replace}>
+          <select value={opts.inFormulas ? "f" : "v"} onChange={(e) => (setOpts({ ...opts, inFormulas: e.target.value === "f" }), setMessage(""))} disabled={replace}>
             <option value="f">{t.formulas}</option>
             <option value="v">{t.values}</option>
           </select>
         </label>
         <label className="fd-field">
           {t.scope}
-          <select value={wholeBook ? "b" : "s"} onChange={(e) => setWholeBook(e.target.value === "b")}>
+          <select value={wholeBook ? "b" : "s"} onChange={(e) => (setWholeBook(e.target.value === "b"), setMessage(""))}>
             <option value="s">{t.sheet}</option>
             <option value="b">{t.workbook}</option>
           </select>
