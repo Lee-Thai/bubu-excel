@@ -8,7 +8,7 @@ import { vi } from "../../shared/i18n/vi";
 import { focusGrid } from "../../shared/state/focus";
 import { showAlert } from "../../shared/state/alerts";
 import { useWorkbook } from "../../shared/state/workbook";
-import { usePageSetupDialog } from "./actions";
+import { exportPdf, printSheet, usePageSetupDialog } from "./actions";
 import { fromDraft, MARGINS, toDraft, type Draft } from "./draft";
 import "../format/FormatDialog.css";
 import "../rules/RulesDialog.css";
@@ -59,11 +59,28 @@ function Dialog() {
         useWorkbook.getState().reportError(e);
         close();
       });
-    backend.pageCount(sheet).then(setPages, () => setPages(null));
     const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [sheet]);
+
+  // Pages with the settings as typed, so the count follows each change.
+  useEffect(() => {
+    if (!draft) return;
+    const view = fromDraft(draft);
+    if (typeof view === "string") return setPages(null);
+    let live = true;
+    const timer = setTimeout(() => {
+      backend.previewPageCount(sheet, view).then(
+        (n) => live && setPages(n),
+        () => live && setPages(null),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [draft, sheet]);
 
   function close() {
     usePageSetupDialog.getState().hide();
@@ -76,19 +93,27 @@ function Dialog() {
   const setup = draft.view.setup;
   const setSetup = (p: Partial<PageSetupView["setup"]>) => setView({ setup: { ...setup, ...p } });
 
-  async function save() {
+  /** Applies the settings and closes; false if a field cannot be read. */
+  async function save(): Promise<boolean> {
     const view = fromDraft(draft!);
     if (typeof view === "string") {
       await showAlert({ icon: "error", title: t.title, message: t.badValue(view), buttons: [{ id: "ok", label: t.ok, primary: true }] });
-      return;
+      return false;
     }
     try {
       await backend.setPageSetup(sheet, view);
       useWorkbook.setState({ dirty: true });
       close();
+      return true;
     } catch (e) {
       useWorkbook.getState().reportError(e);
+      return false;
     }
+  }
+
+  /** OK, then print or export with the settings just applied. */
+  async function saveThen(action: () => Promise<void>) {
+    if (await save()) await action();
   }
 
   return (
@@ -163,6 +188,12 @@ function Dialog() {
           {pages !== null && <span className="rd-range rd-footer-left">{t.pages(pages)}</span>}
           <button type="button" className="fd-btn" onClick={close}>
             {t.cancel}
+          </button>
+          <button type="button" className="fd-btn" onClick={() => void saveThen(printSheet)}>
+            {vi.fileMenu.print}
+          </button>
+          <button type="button" className="fd-btn" onClick={() => void saveThen(exportPdf)}>
+            {vi.fileMenu.exportPdf}
           </button>
           <button type="button" className="fd-btn primary" onClick={() => void save()}>
             {t.ok}

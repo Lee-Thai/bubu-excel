@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use bubu_engine::print_names::{area_text, parse_area_text, parse_cols_text, parse_rows_text};
 use bubu_engine::Engine;
-use bubu_export::{PdfSheet, SheetDefaults};
+use bubu_export::{PdfSheet, PrintSettings, SheetDefaults};
 use bubu_model::{column_to_letters, PageSetup, PrintTitles};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
@@ -57,16 +57,33 @@ fn edit_print(state: &State<AppState>, f: impl FnOnce(&mut Engine) -> CmdResult<
 
 #[tauri::command(async)]
 pub fn set_page_setup(state: State<'_, AppState>, sheet: u32, view: PageSetupView) -> CmdResult<()> {
+    let p = parse_view(view, sheet)?;
+    edit_print(&state, |e| {
+        e.set_page_setup(sheet, p.setup).map_err(|err| err.to_string())?;
+        e.set_print_areas(sheet, p.areas).map_err(|err| err.to_string())?;
+        e.set_print_titles(sheet, p.titles).map_err(|err| err.to_string())
+    })
+}
+
+/// The dialog's content as print settings; the error names the field that cannot be read.
+fn parse_view(view: PageSetupView, sheet: u32) -> CmdResult<PrintSettings> {
     let areas = parse_area_text(&view.print_area, sheet).map_err(|_| "vùng in không hợp lệ".to_string())?;
     let rows = parse_rows_text(&view.title_rows).map_err(|_| "hàng lặp lại không hợp lệ".to_string())?;
     let cols = parse_cols_text(&view.title_cols).map_err(|_| "cột lặp lại không hợp lệ".to_string())?;
-    edit_print(&state, |e| {
-        e.set_page_setup(sheet, view.setup)
-            .map_err(|err| err.to_string())?;
-        e.set_print_areas(sheet, areas).map_err(|err| err.to_string())?;
-        e.set_print_titles(sheet, PrintTitles { rows, cols })
-            .map_err(|err| err.to_string())
+    Ok(PrintSettings {
+        setup: view.setup,
+        areas,
+        titles: PrintTitles { rows, cols },
     })
+}
+
+/// Pages the sheet would print on with the dialog's settings, before OK.
+#[tauri::command(async)]
+pub fn preview_page_count(state: State<'_, AppState>, sheet: u32, view: PageSetupView) -> CmdResult<usize> {
+    let p = parse_view(view, sheet)?;
+    let engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
+    let s = pdf_sheet(&state, &engine, sheet);
+    bubu_export::page_count_with(&engine, &s, p).map_err(|e| e.to_string())
 }
 
 /// Inserts a page break above and left of the cell (row 1 / column A add none).

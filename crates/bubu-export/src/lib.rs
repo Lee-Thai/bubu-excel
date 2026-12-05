@@ -14,7 +14,7 @@ mod text;
 
 pub use csv::csv;
 pub use grid::SheetDefaults;
-pub use pdf::{page_count, pdf, PdfOutput, PdfSheet};
+pub use pdf::{page_count, page_count_with, pdf, PdfOutput, PdfSheet, PrintSettings};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {

@@ -70,6 +70,7 @@ const tauriBackend: Backend = {
   insertPageBreak: (sheet, row, col) => invoke("insert_page_break", { sheet, row, col }),
   removePageBreak: (sheet, row, col) => invoke("remove_page_break", { sheet, row, col }),
   pageCount: (sheet) => invoke("page_count", { sheet }),
+  previewPageCount: (sheet, view) => invoke("preview_page_count", { sheet, view }),
   exportPdf: (sheet) => invoke("export_pdf", { sheet }),
   exportCsv: (sheet) => invoke("export_csv", { sheet }),
   printSheet: (sheet) => invoke("print_sheet", { sheet }),

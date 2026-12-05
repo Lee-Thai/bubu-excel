@@ -2,7 +2,7 @@
 //! Vietnamese text is embedded with a font (fake data only).
 
 use bubu_engine::Engine;
-use bubu_export::{page_count, pdf, PdfSheet, SheetDefaults};
+use bubu_export::{page_count, page_count_with, pdf, PdfSheet, PrintSettings, SheetDefaults};
 use bubu_model::{CellAddr, CellRange, Orientation, PageSetup, PrintTitles, Scaling, StylePatch};
 
 fn ledger(rows: u32, cols: u32) -> Engine {
@@ -86,4 +86,23 @@ fn print_area_and_titles_change_the_pages() {
 fn an_empty_sheet_has_nothing_to_print() {
     let e = Engine::new_empty().unwrap();
     assert!(pdf(&e, &sheet(), "x.xlsx").is_err());
+}
+
+#[test]
+fn counts_pages_for_settings_not_yet_applied() {
+    let e = ledger(40, 14);
+    let before = page_count(&e, &sheet()).unwrap();
+    assert!(before > 1);
+    let settings = PrintSettings {
+        setup: PageSetup {
+            orientation: Orientation::Landscape,
+            scaling: Scaling::Fit { wide: 1, tall: 1 },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert_eq!(page_count_with(&e, &sheet()[0], settings).unwrap(), 1);
+    // The workbook's own settings are untouched.
+    assert_eq!(page_count(&e, &sheet()).unwrap(), before);
+    assert!(!e.page_setup_edited(0));
 }

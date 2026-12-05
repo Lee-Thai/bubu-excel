@@ -52,6 +52,8 @@ export interface PrintBackend {
   /** False if no page break starts at the cell. */
   removePageBreak(sheet: number, row: number, col: number): Promise<boolean>;
   pageCount(sheet: number): Promise<number>;
+  /** Pages with the dialog's settings, before they are applied; rejects if a field cannot be read. */
+  previewPageCount(sheet: number, view: PageSetupView): Promise<number>;
   /** Asks for a path; the page count once written, null if cancelled. */
   exportPdf(sheet: number): Promise<number | null>;
   /** Asks for a path; false if cancelled. */

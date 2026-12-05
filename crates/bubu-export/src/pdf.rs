@@ -2,7 +2,7 @@
 //! drawn at the page setup's scale with header and footer.
 
 use bubu_engine::Engine;
-use bubu_model::{CellRange, PageSetup};
+use bubu_model::{CellRange, PageSetup, PrintTitles};
 use krilla::geom::Transform;
 use krilla::page::PageSettings;
 use krilla::surface::Surface;
@@ -43,15 +43,35 @@ impl SheetPages {
     }
 }
 
+/// Print settings of a sheet: its page setup, print areas (empty for the
+/// used range) and repeated rows/columns.
+#[derive(Debug, Clone, Default)]
+pub struct PrintSettings {
+    pub setup: PageSetup,
+    pub areas: Vec<CellRange>,
+    pub titles: PrintTitles,
+}
+
 fn lay_out(engine: &Engine, s: &PdfSheet) -> Result<SheetPages> {
+    let settings = PrintSettings {
+        setup: engine.page_setup(s.sheet).map_err(ExportError::engine)?,
+        areas: engine.print_areas(s.sheet).map_err(ExportError::engine)?,
+        titles: engine.print_titles(s.sheet).map_err(ExportError::engine)?,
+    };
+    lay_out_with(engine, s, settings)
+}
+
+fn lay_out_with(engine: &Engine, s: &PdfSheet, settings: PrintSettings) -> Result<SheetPages> {
     let grid = Grid::new(engine, s.sheet, s.defaults)?;
-    let setup = engine.page_setup(s.sheet).map_err(ExportError::engine)?;
-    let titles = engine.print_titles(s.sheet).map_err(ExportError::engine)?;
-    let mut ranges: Vec<CellRange> = engine.print_areas(s.sheet).map_err(ExportError::engine)?;
-    if ranges.is_empty() {
-        ranges.extend(used_range(engine, s.sheet));
+    let PrintSettings {
+        setup,
+        mut areas,
+        titles,
+    } = settings;
+    if areas.is_empty() {
+        areas.extend(used_range(engine, s.sheet));
     }
-    let areas = ranges
+    let areas = areas
         .iter()
         .map(|r| paginate(r, &setup, &titles, |i| grid.row_height(i), |i| grid.col_width(i)))
         .collect();
@@ -66,6 +86,12 @@ fn lay_out(engine: &Engine, s: &PdfSheet) -> Result<SheetPages> {
         setup,
         areas,
     })
+}
+
+/// Number of pages `s` would print on with `settings` instead of its own
+/// (the page setup dialog before OK).
+pub fn page_count_with(engine: &Engine, s: &PdfSheet, settings: PrintSettings) -> Result<usize> {
+    lay_out_with(engine, s, settings).map(|p| p.count())
 }
 
 /// Number of pages the sheets print on.

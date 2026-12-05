@@ -107,6 +107,7 @@ macro_rules! handlers_with {
             print_cmds::insert_page_break,
             print_cmds::remove_page_break,
             print_cmds::page_count,
+            print_cmds::preview_page_count,
             print_cmds::export_pdf,
             print_cmds::export_csv,
             print_cmds::print_sheet,

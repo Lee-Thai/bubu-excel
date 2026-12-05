@@ -51,6 +51,9 @@ export function mockPrint(): PrintBackend {
     async pageCount() {
       return 1;
     },
+    async previewPageCount(_sheet: number, view: PageSetupView) {
+      return view.setup.scaling.kind === "fit" ? 1 : 3;
+    },
     async exportPdf() {
       return null;
     },
