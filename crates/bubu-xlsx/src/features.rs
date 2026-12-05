@@ -102,3 +102,26 @@ pub fn package_features(path: &Path) -> Result<FeatureCounts, String> {
     out.retain(|_, n| *n > 0);
     Ok(out)
 }
+
+/// Parts of the file at `path` that Bubu cannot keep, so saving over the file
+/// drops them: "charts", "images", "comments", "tables", "pivotTables",
+/// "externalLinks", "macros", "protection". The UI names them in Vietnamese.
+pub fn unsupported_parts(path: &Path) -> Result<Vec<&'static str>, String> {
+    let f = package_features(path)?;
+    let has = |k: &str| f.contains_key(k);
+    let checks = [
+        ("charts", has("charts")),
+        // A drawing with no chart holds pictures or shapes.
+        (
+            "images",
+            has("media (images)") || (has("drawings (images, charts)") && !has("charts")),
+        ),
+        ("comments", has("comment parts") || has("comments")),
+        ("tables", has("tables")),
+        ("pivotTables", has("pivot tables")),
+        ("externalLinks", has("external links")),
+        ("macros", has("VBA macros")),
+        ("protection", has("sheet protection")),
+    ];
+    Ok(checks.into_iter().filter(|(_, on)| *on).map(|(k, _)| k).collect())
+}

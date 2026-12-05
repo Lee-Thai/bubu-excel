@@ -19,7 +19,7 @@ mod xls;
 
 pub use autofilter::{auto_filters, load_auto_filters, open_workbook, FilterPlan};
 pub use defaults::{sheet_defaults, SheetDefaults};
-pub use features::{package_features, FeatureCounts};
+pub use features::{package_features, unsupported_parts, FeatureCounts};
 pub use page_setup::load_print_settings;
 pub use restore::restore_dropped;
 pub use save::{save_workbook, SaveReport};

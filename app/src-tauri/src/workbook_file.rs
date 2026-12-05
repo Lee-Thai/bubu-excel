@@ -25,6 +25,8 @@ pub struct OpenedView {
     pub recalculating: bool,
     /// For an .xls file: formulas kept as their last value because the engine cannot read them.
     pub formulas_as_values: Option<usize>,
+    /// Parts of the file that saving over it would drop (see bubu_xlsx::unsupported_parts).
+    pub unsupported: Vec<&'static str>,
 }
 
 /// Maximum number of mismatching cells sent to the UI (the total is still reported in full).
@@ -113,16 +115,18 @@ pub async fn open_workbook_at(
 /// and the file is left untouched (it is only read).
 async fn load(app: AppHandle, state: &AppState, path: PathBuf) -> Result<OpenedView, String> {
     let is_xls = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xls"));
-    let (loaded, defaults, formulas_as_values) = {
+    let (loaded, defaults, formulas_as_values, unsupported) = {
         let path = path.clone();
         tauri::async_runtime::spawn_blocking(move || {
             if is_xls {
                 let (engine, report) = bubu_xlsx::open_xls(&path)?;
-                return Ok::<_, String>((engine, HashMap::new(), Some(report.formulas_as_values)));
+                let parts = Vec::new();
+                return Ok::<_, String>((engine, HashMap::new(), Some(report.formulas_as_values), parts));
             }
             let engine = bubu_xlsx::open_workbook(&path)?;
             let defaults = sheet_defaults(&engine, &path);
-            Ok((engine, defaults, None))
+            let parts = bubu_xlsx::unsupported_parts(&path).unwrap_or_default();
+            Ok((engine, defaults, None, parts))
         })
         .await
         .map_err(|e| e.to_string())??
@@ -137,6 +141,7 @@ async fn load(app: AppHandle, state: &AppState, path: PathBuf) -> Result<OpenedV
         file_name: file_name(&path),
         recalculating: !is_xls,
         formulas_as_values,
+        unsupported,
     })
 }
 
