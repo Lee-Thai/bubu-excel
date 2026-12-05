@@ -159,20 +159,21 @@ fn writes_an_edited_setup() {
 }
 
 #[test]
-fn header_and_footer_edits_are_saved_and_the_default_applies_without_one() {
+fn header_and_footer_edits_are_saved() {
     let src = temp("hf");
     sample(&src);
     let mut e = open_workbook(&src).unwrap();
-    // The file's footer on sheet 0; sheet 1 has none, so it gets the default.
+    // The file's footer on sheet 0; sheet 1 has none.
     assert_eq!(e.page_setup(0).unwrap().footer, "&CTrang &P / &N");
-    assert_eq!(e.page_setup(1).unwrap().footer, bubu_model::DEFAULT_FOOTER);
+    assert_eq!(e.page_setup(1).unwrap().footer, "");
 
     let mut s0 = e.page_setup(0).unwrap();
     s0.header = "&LSổ cái & công nợ".into();
     s0.footer = "&RTrang &P".into();
     e.set_page_setup(0, s0).unwrap();
+    // "Print page numbers" ticked on sheet 1.
     let mut s1 = e.page_setup(1).unwrap();
-    s1.footer.clear();
+    s1.footer = "&CTrang &P / &N".into();
     e.set_page_setup(1, s1).unwrap();
 
     let out = temp("hf-saved");
@@ -183,8 +184,7 @@ fn header_and_footer_edits_are_saved_and_the_default_applies_without_one() {
         (s0.header.as_str(), s0.footer.as_str()),
         ("&LSổ cái & công nợ", "&RTrang &P")
     );
-    // A cleared footer stays cleared.
-    assert_eq!(again.page_setup(1).unwrap().footer, "");
+    assert_eq!(again.page_setup(1).unwrap().footer, "&CTrang &P / &N");
     let _ = std::fs::remove_file(&src);
     let _ = std::fs::remove_file(&out);
 }

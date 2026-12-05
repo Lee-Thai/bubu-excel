@@ -83,7 +83,7 @@ pub(crate) fn read_page_setup(xml: &str) -> Result<Option<PageSetup>, String> {
                     }
                 }
                 "headerFooter" => {
-                    // The file's own header and footer, even empty, replace the default footer.
+                    // Only the file's own header and footer count.
                     found = true;
                     s.header.clear();
                     s.footer.clear();

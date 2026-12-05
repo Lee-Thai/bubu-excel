@@ -22,13 +22,13 @@ fn reads_a_worksheet_setup() {
         read_page_setup("<worksheet><sheetData/></worksheet>").unwrap(),
         None
     );
-    // No headerFooter: the default footer; an empty one: no footer.
+    // No headerFooter, or an empty one: no footer.
     let margins =
         r#"<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>"#;
     let s = read_page_setup(&format!("<worksheet>{margins}</worksheet>"))
         .unwrap()
         .unwrap();
-    assert_eq!(s.footer, bubu_model::DEFAULT_FOOTER);
+    assert_eq!(s.footer, "");
     let s = read_page_setup(&format!("<worksheet>{margins}<headerFooter/></worksheet>"))
         .unwrap()
         .unwrap();
@@ -71,13 +71,7 @@ fn writes_page_setup_keeping_unknown_attributes() {
     );
     let elements = page_elements(&setup, None, None);
     assert_eq!(elements[0], ("printOptions", None));
-    assert_eq!(
-        elements[3],
-        (
-            "headerFooter",
-            Some("<headerFooter><oddFooter>&amp;CTrang &amp;P / &amp;N</oddFooter></headerFooter>".into())
-        )
-    );
+    assert_eq!(elements[3], ("headerFooter", Some("<headerFooter/>".into())));
     assert_eq!(elements[4], ("rowBreaks", None));
 }
 

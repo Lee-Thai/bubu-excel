@@ -15,7 +15,7 @@ export function defaultPageSetup(): PageSetupView {
       rowBreaks: [],
       colBreaks: [],
       header: "",
-      footer: "&CTrang &P / &N",
+      footer: "",
       firstPageNumber: null,
     },
     printArea: "",
