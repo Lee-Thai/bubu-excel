@@ -113,14 +113,11 @@ pub fn text(s: &mut Surface, face: &Face, size: f64, x: f64, y: f64, t: &str, c:
         paint: color(c).into(),
         ..Default::default()
     }));
-    s.draw_text(
-        Point::from_xy(x as f32, y as f32),
-        face.font.clone(),
-        size as f32,
-        t,
-        false,
-        TextDirection::Auto,
-    );
+    let at = Point::from_xy(x as f32, y as f32);
+    match face.glyphs(t) {
+        Some(glyphs) => s.draw_glyphs(at, &glyphs, face.font.clone(), t, size as f32, false),
+        None => s.draw_text(at, face.font.clone(), size as f32, t, false, TextDirection::Auto),
+    }
 }
 
 #[cfg(test)]

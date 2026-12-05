@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use fontdb::{Database, Family, Query, Stretch, Style, Weight, ID};
-use krilla::text::Font;
+use krilla::text::{Font, GlyphId, KrillaGlyph};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, MetadataProvider};
 
@@ -91,6 +91,50 @@ impl Face {
             })
             .sum()
     }
+
+    /// Glyphs of `text` placed one after another by their advance widths, or
+    /// None when the text needs shaping (combining marks, scripts that join
+    /// letters) or a glyph is missing.
+    /// Shaping every cell rebuilds the font's shaping tables each time, which
+    /// made long exports slow; plain text (precomposed Vietnamese included)
+    /// lays out the same without it, and matches what `width` measures.
+    pub fn glyphs(&self, text: &str) -> Option<Vec<KrillaGlyph>> {
+        let r = self.font_ref()?;
+        let map = r.charmap();
+        let upem = f32::from(
+            r.metrics(Size::unscaled(), LocationRef::default())
+                .units_per_em
+                .max(1),
+        );
+        let metrics = r.glyph_metrics(Size::unscaled(), LocationRef::default());
+        text.char_indices()
+            .map(|(i, c)| {
+                if needs_shaping(c) {
+                    return None;
+                }
+                let gid = map.map(c)?;
+                let advance = metrics.advance_width(gid).unwrap_or(0.0) / upem;
+                let range = i..i + c.len_utf8();
+                Some(KrillaGlyph::new(
+                    GlyphId::new(gid.to_u32()),
+                    advance,
+                    0.0,
+                    0.0,
+                    0.0,
+                    range,
+                    None,
+                ))
+            })
+            .collect()
+    }
+}
+
+/// Whether `c` needs shaping: combining marks, and scripts other than Latin,
+/// Greek and Cyrillic (Arabic, Thai, Indic... join or reorder letters).
+fn needs_shaping(c: char) -> bool {
+    let simple = matches!(c as u32,
+        0x0000..=0x02FF | 0x0370..=0x052F | 0x1E00..=0x1FFF | 0x2000..=0x20CF | 0x2100..=0x2BFF);
+    !simple
 }
 
 /// System fonts, loaded once per export.
@@ -173,5 +217,27 @@ impl FontBook {
             }
         }
         Err(ExportError::NoFont)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_text_skips_shaping_and_keeps_widths() {
+        let face = FontBook::system()
+            .face("Arial", false, false, "Tổng cộng")
+            .unwrap();
+        let text = "Tổng cộng: 1.234,50 ₫";
+        let glyphs = face
+            .glyphs(text)
+            .expect("precomposed Vietnamese needs no shaping");
+        assert_eq!(glyphs.len(), text.chars().count());
+        let sum: f64 = glyphs.iter().map(|g| f64::from(g.x_advance) * 11.0).sum();
+        assert!((sum - face.width(text, 11.0)).abs() < 0.01);
+        // Decomposed marks and joining scripts still go through the shaper.
+        assert!(face.glyphs("Tô\u{0309}ng").is_none());
+        assert!(face.glyphs("مرحبا").is_none());
     }
 }
