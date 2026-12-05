@@ -36,10 +36,12 @@ export type LineStyle =
   | "thick"
   | "double"
   | "dotted"
+  | "hair"
   | "dashed"
   | "mediumDashed"
   | "dashDot"
   | "mediumDashDot"
+  | "dashDotDot"
   | "mediumDashDotDot"
   | "slantDashDot";
 

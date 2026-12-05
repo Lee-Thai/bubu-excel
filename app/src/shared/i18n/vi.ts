@@ -271,7 +271,7 @@ export const vi = {
     presets: "Đặt sẵn",
     edges: "Từng cạnh",
     edgeNames: { top: "Trên", bottom: "Dưới", left: "Trái", right: "Phải" },
-    lineStyles: { thin: "Mảnh", medium: "Vừa", thick: "Đậm", double: "Đôi", dotted: "Chấm", dashed: "Gạch", mediumDashed: "Gạch vừa", dashDot: "Gạch chấm", mediumDashDot: "Gạch chấm vừa", mediumDashDotDot: "Gạch chấm chấm", slantDashDot: "Gạch nghiêng" },
+    lineStyles: { thin: "Mảnh", medium: "Vừa", thick: "Đậm", double: "Đôi", dotted: "Chấm", hair: "Rất mảnh", dashed: "Gạch", mediumDashed: "Gạch vừa", dashDot: "Gạch chấm", mediumDashDot: "Gạch chấm vừa", dashDotDot: "Gạch chấm chấm mảnh", mediumDashDotDot: "Gạch chấm chấm", slantDashDot: "Gạch nghiêng" },
     fillColor: "Màu nền",
     cancel: "Huỷ",
     ok: "Đồng ý",

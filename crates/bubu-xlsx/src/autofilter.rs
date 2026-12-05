@@ -129,6 +129,7 @@ pub fn load_auto_filters(engine: &mut Engine, bytes: &[u8]) -> Result<(), String
 pub fn open_workbook(path: &std::path::Path) -> Result<Engine, String> {
     let mut engine = Engine::open_xlsx(path).map_err(|e| e.to_string())?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    crate::border_styles::load_border_styles(&mut engine, &bytes)?;
     load_auto_filters(&mut engine, &bytes)?;
     crate::validations::load_validations(&mut engine, &bytes)?;
     crate::page_setup::load_print_settings(&mut engine, &bytes)?;

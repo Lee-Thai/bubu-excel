@@ -76,6 +76,9 @@ pub fn border(s: &mut Surface, b: &BorderLine, a: (f64, f64), to: (f64, f64), no
         LineStyle::Thick => (1.5, None),
         LineStyle::Double => (0.4, None),
         LineStyle::Dotted => (0.5, Some(vec![0.75, 0.75])),
+        // Excel prints a hair line as the thinnest solid line.
+        LineStyle::Hair => (0.25, None),
+        LineStyle::DashDotDot => (0.5, Some(vec![6.0, 1.5, 1.5, 1.5, 1.5, 1.5])),
         LineStyle::Dashed => (0.5, Some(vec![2.25, 0.75])),
         LineStyle::MediumDashed => (1.0, Some(vec![6.0, 2.25])),
         LineStyle::DashDot => (0.5, Some(vec![6.0, 1.5, 1.5, 1.5])),

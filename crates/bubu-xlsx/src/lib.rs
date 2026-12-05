@@ -5,6 +5,7 @@
 use bubu_model as _;
 
 mod autofilter;
+mod border_styles;
 mod defaults;
 mod defined_names;
 mod doc_props;
