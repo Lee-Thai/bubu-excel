@@ -71,23 +71,30 @@ fn line_from(s: &BorderStyle) -> LineStyle {
         BorderStyle::Thick => LineStyle::Thick,
         BorderStyle::Double => LineStyle::Double,
         BorderStyle::Dotted => LineStyle::Dotted,
-        BorderStyle::SlantDashDot => LineStyle::SlantDashDot,
+        BorderStyle::Hair => LineStyle::Hair,
+        BorderStyle::Dashed => LineStyle::Dashed,
         BorderStyle::MediumDashed => LineStyle::MediumDashed,
-        BorderStyle::MediumDashDotDot => LineStyle::MediumDashDotDot,
+        BorderStyle::DashDot => LineStyle::DashDot,
         BorderStyle::MediumDashDot => LineStyle::MediumDashDot,
+        BorderStyle::DashDotDot => LineStyle::DashDotDot,
+        BorderStyle::MediumDashDotDot => LineStyle::MediumDashDotDot,
+        BorderStyle::SlantDashDot => LineStyle::SlantDashDot,
     }
 }
 
-/// IronCalc has fewer border styles than Excel; the closest one is used.
-fn line_to(s: LineStyle) -> BorderStyle {
+pub(crate) fn line_to(s: LineStyle) -> BorderStyle {
     match s {
         LineStyle::Thin => BorderStyle::Thin,
         LineStyle::Medium => BorderStyle::Medium,
         LineStyle::Thick => BorderStyle::Thick,
         LineStyle::Double => BorderStyle::Double,
         LineStyle::Dotted => BorderStyle::Dotted,
-        LineStyle::Dashed | LineStyle::MediumDashed => BorderStyle::MediumDashed,
-        LineStyle::DashDot | LineStyle::MediumDashDot => BorderStyle::MediumDashDot,
+        LineStyle::Hair => BorderStyle::Hair,
+        LineStyle::Dashed => BorderStyle::Dashed,
+        LineStyle::MediumDashed => BorderStyle::MediumDashed,
+        LineStyle::DashDot => BorderStyle::DashDot,
+        LineStyle::MediumDashDot => BorderStyle::MediumDashDot,
+        LineStyle::DashDotDot => BorderStyle::DashDotDot,
         LineStyle::MediumDashDotDot => BorderStyle::MediumDashDotDot,
         LineStyle::SlantDashDot => BorderStyle::SlantDashDot,
     }
@@ -116,6 +123,24 @@ fn border_to(b: &Option<BorderLine>) -> Option<BorderItem> {
 }
 
 impl Engine {
+    /// Puts the border line styles of the file's styles.xml (by border index:
+    /// left, right, top, bottom) over those IronCalc read, which reads Excel's
+    /// camelCase names and the styles it does not know as thin. Only for a
+    /// workbook just opened, before any edit.
+    pub fn load_border_styles(&mut self, borders: &[[Option<LineStyle>; 4]]) {
+        let list = &mut self.model_mut().workbook.styles.borders;
+        for (b, sides) in list.iter_mut().zip(borders) {
+            for (item, style) in [&mut b.left, &mut b.right, &mut b.top, &mut b.bottom]
+                .into_iter()
+                .zip(sides)
+            {
+                if let (Some(item), Some(style)) = (item.as_mut(), style) {
+                    item.style = line_to(*style);
+                }
+            }
+        }
+    }
+
     pub(crate) fn rgb(&self, c: &Color) -> Option<String> {
         let s = c.to_rgb(&self.model().workbook.theme);
         (!s.is_empty()).then(|| s.to_uppercase())

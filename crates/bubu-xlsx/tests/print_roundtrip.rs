@@ -157,3 +157,34 @@ fn writes_an_edited_setup() {
     let _ = std::fs::remove_file(&src);
     let _ = std::fs::remove_file(&out);
 }
+
+#[test]
+fn header_and_footer_edits_are_saved() {
+    let src = temp("hf");
+    sample(&src);
+    let mut e = open_workbook(&src).unwrap();
+    // The file's footer on sheet 0; sheet 1 has none.
+    assert_eq!(e.page_setup(0).unwrap().footer, "&CTrang &P / &N");
+    assert_eq!(e.page_setup(1).unwrap().footer, "");
+
+    let mut s0 = e.page_setup(0).unwrap();
+    s0.header = "&LSổ cái & công nợ".into();
+    s0.footer = "&RTrang &P".into();
+    e.set_page_setup(0, s0).unwrap();
+    // "Print page numbers" ticked on sheet 1.
+    let mut s1 = e.page_setup(1).unwrap();
+    s1.footer = "&CTrang &P / &N".into();
+    e.set_page_setup(1, s1).unwrap();
+
+    let out = temp("hf-saved");
+    save_workbook(&e, Some(&src), &out).unwrap();
+    let again = open_workbook(&out).unwrap();
+    let s0 = again.page_setup(0).unwrap();
+    assert_eq!(
+        (s0.header.as_str(), s0.footer.as_str()),
+        ("&LSổ cái & công nợ", "&RTrang &P")
+    );
+    assert_eq!(again.page_setup(1).unwrap().footer, "&CTrang &P / &N");
+    let _ = std::fs::remove_file(&src);
+    let _ = std::fs::remove_file(&out);
+}

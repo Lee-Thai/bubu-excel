@@ -135,6 +135,23 @@ export function askSaveChanges(name: string): Promise<"save" | "discard" | "canc
   });
 }
 
+/** Saving over a file that has parts the app cannot keep. Resolves "copy" to save a copy
+ *  instead (the original keeps them), "save" to save anyway, null to cancel. */
+export async function partsWouldBeLost(parts: string[]): Promise<"copy" | "save" | null> {
+  const names = parts.map((p) => t.parts[p as keyof typeof t.parts] ?? p);
+  const answer = await showAlert({
+    icon: "warn",
+    title: t.partsTitle,
+    message: t.partsLost(names.join(", ")),
+    buttons: [
+      { id: "cancel", label: t.cancel },
+      { id: "save", label: t.saveAnyway },
+      { id: "copy", label: t.saveCopy, primary: true },
+    ],
+  });
+  return answer === "copy" || answer === "save" ? answer : null;
+}
+
 /** An old .xls file was opened: formatting is lost and saving makes a new .xlsx. */
 export async function xlsOpened(formulasAsValues: number): Promise<void> {
   await showAlert({

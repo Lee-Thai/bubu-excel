@@ -12,6 +12,7 @@ pub fn run(opts: &Options) -> Result<bool, String> {
     let t0 = Instant::now();
     let mut engine = Engine::open_xlsx(&opts.file).map_err(|e| e.to_string())?;
     let load_ms = t0.elapsed().as_millis();
+    let saved = engine.saved_formula_values().map_err(|e| e.to_string())?;
     let t1 = Instant::now();
     engine.recalculate();
     let calc_ms = t1.elapsed().as_millis();
@@ -91,5 +92,12 @@ pub fn run(opts: &Options) -> Result<bool, String> {
         "Excel lưu sẵn",
         opts,
     );
-    Ok(diffs.is_empty())
+    // What the app reports after opening: cells using the date, time or random
+    // numbers (and cells depending on them) are left out.
+    let app_check = engine.compare_with_saved(&saved).map_err(|e| e.to_string())?;
+    println!(
+        "Ô lệch app sẽ báo (bỏ ô dùng TODAY/NOW/RAND và ô phụ thuộc): {}",
+        app_check.len()
+    );
+    Ok(app_check.is_empty())
 }

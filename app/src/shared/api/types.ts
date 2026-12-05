@@ -36,10 +36,12 @@ export type LineStyle =
   | "thick"
   | "double"
   | "dotted"
+  | "hair"
   | "dashed"
   | "mediumDashed"
   | "dashDot"
   | "mediumDashDot"
+  | "dashDotDot"
   | "mediumDashDotDot"
   | "slantDashDot";
 
@@ -138,6 +140,8 @@ export interface OpenedView {
   recalculating: boolean;
   /** .xls only: formulas kept as their last value because the engine cannot read them. */
   formulasAsValues: number | null;
+  /** Parts of the file a save over it would drop (keys of vi.alerts.parts). */
+  unsupported: string[];
 }
 
 export interface SavedView {

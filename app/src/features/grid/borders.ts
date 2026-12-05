@@ -4,8 +4,10 @@ import type { BorderLine, LineStyle } from "../../shared/api/types";
 const WIDTH: Record<LineStyle, number> = {
   thin: 1,
   dotted: 1,
+  hair: 1,
   dashed: 1,
   dashDot: 1,
+  dashDotDot: 1,
   double: 1,
   medium: 2,
   mediumDashed: 2,
@@ -17,8 +19,11 @@ const WIDTH: Record<LineStyle, number> = {
 
 const DASH: Partial<Record<LineStyle, number[]>> = {
   dotted: [1, 1],
+  // Excel shows a hair line as the finest dotted line on screen.
+  hair: [1, 1],
   dashed: [3, 1],
   dashDot: [3, 1, 1, 1],
+  dashDotDot: [3, 1, 1, 1, 1, 1],
   mediumDashed: [6, 2],
   mediumDashDot: [6, 2, 2, 2],
   mediumDashDotDot: [6, 2, 2, 2, 2, 2],

@@ -348,6 +348,7 @@ dependencies = [
  "bubu-model",
  "calamine",
  "quick-xml 0.42.0",
+ "roxmltree",
  "rust_xlsxwriter",
  "zip",
 ]

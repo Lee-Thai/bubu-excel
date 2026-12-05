@@ -27,5 +27,17 @@ Số trước mũi tên là trước Sprint 6, số sau là sau khi có chỉ m�
 - Mở file: giá trị Excel lưu sẵn hiện ngay; tính lại toàn bộ chạy ở luồng nền rồi mới thay vào (từ Sprint 2, `workbook_file.rs`).
 - Sửa ô: tính lại một phần chạy ngay trong lệnh. Lâu nhất 41 ms trên file 112.000 công thức, ngắn hơn ba khung hình, nên chưa cần đưa ra luồng nền.
 
+## Bộ nhớ và xuất PDF (Sprint 9)
+
+Đo ngày 05/12/2026, bản release, `/usr/bin/time -l` với `bubu-cli inspect` (mở file) và `bubu-cli pdf` (xuất PDF mọi sheet hiện, không ghi ra đĩa). Bộ nhớ là RSS đỉnh của cả tiến trình.
+
+| File | Mở file | Bộ nhớ khi mở | Xuất PDF | Bộ nhớ khi xuất |
+| --- | --- | --- | --- | --- |
+| Mẫu 1 | dưới 0,01 giây | khoảng 11 MB | 13 trang, 0,03 giây | khoảng 16 MB |
+| Mẫu 2 | 0,38 giây | khoảng 30 MB | 521 trang, 3,3 → **0,65 giây** | khoảng 35 MB |
+| Giả, scale 4 | 1,27 giây | khoảng 90 MB | 751 trang, 11,0 → **1,8 giây** | khoảng 95 MB |
+
+Xuất PDF chậm vì mỗi ô chữ đều qua bộ shape (rustybuzz), và bộ shape dựng lại bảng tra của font mỗi lần gọi. Giờ chữ Latin, tiếng Việt dựng sẵn dấu và ký hiệu thường được xếp glyph trực tiếp theo độ rộng (khớp với cách đo độ rộng khi chia trang). Chữ có dấu tổ hợp rời hoặc chữ cần nối (Ả Rập, Thái...) vẫn đi qua bộ shape. Cái mất đi là kerning giữa vài cặp chữ, không đáng kể với sổ sách.
+
 ## Mục tiêu Sprint 6
 "File công nợ mở và tính lại dưới 3 giây": đạt. File mẫu 0,4 giây; file giả lớn gấp gần 9 lần số công thức mất 1,3 giây.

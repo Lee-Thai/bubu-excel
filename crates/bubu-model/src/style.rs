@@ -42,12 +42,36 @@ pub enum LineStyle {
     Thick,
     Double,
     Dotted,
+    Hair,
     Dashed,
     MediumDashed,
     DashDot,
     MediumDashDot,
+    DashDotDot,
     MediumDashDotDot,
     SlantDashDot,
+}
+
+impl LineStyle {
+    /// The style named in xlsx (`<left style="...">`); None for "none" or an unknown name.
+    pub fn from_xlsx(name: &str) -> Option<LineStyle> {
+        Some(match name {
+            "thin" => LineStyle::Thin,
+            "medium" => LineStyle::Medium,
+            "thick" => LineStyle::Thick,
+            "double" => LineStyle::Double,
+            "dotted" => LineStyle::Dotted,
+            "hair" => LineStyle::Hair,
+            "dashed" => LineStyle::Dashed,
+            "mediumDashed" => LineStyle::MediumDashed,
+            "dashDot" => LineStyle::DashDot,
+            "mediumDashDot" => LineStyle::MediumDashDot,
+            "dashDotDot" => LineStyle::DashDotDot,
+            "mediumDashDotDot" => LineStyle::MediumDashDotDot,
+            "slantDashDot" => LineStyle::SlantDashDot,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

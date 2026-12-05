@@ -173,6 +173,9 @@ fn ask_path(app: &AppHandle, state: &AppState, label: &str, ext: &str) -> Option
     Some(if has_ext { path } else { path.with_extension(ext) })
 }
 
+/// Error sent when the exported file cannot be written (the UI offers to pick another place).
+const WRITE_FAILED: &str = "write-failed";
+
 /// Export to PDF: Some(pages) once written, None if cancelled.
 #[tauri::command]
 pub async fn export_pdf(app: AppHandle, state: State<'_, AppState>, sheet: u32) -> CmdResult<Option<usize>> {
@@ -180,7 +183,7 @@ pub async fn export_pdf(app: AppHandle, state: State<'_, AppState>, sheet: u32) 
         return Ok(None);
     };
     let out = make_pdf(&state, sheet)?;
-    std::fs::write(&path, &out.bytes).map_err(|e| format!("không ghi được file: {e}"))?;
+    std::fs::write(&path, &out.bytes).map_err(|_| WRITE_FAILED.to_string())?;
     Ok(Some(out.pages))
 }
 
@@ -194,7 +197,7 @@ pub async fn export_csv(app: AppHandle, state: State<'_, AppState>, sheet: u32) 
         let engine = state.engine.lock().map_err(|_| "engine đang lỗi".to_string())?;
         bubu_export::csv(&engine, sheet).map_err(|e| e.to_string())?
     };
-    std::fs::write(&path, bytes).map_err(|e| format!("không ghi được file: {e}"))?;
+    std::fs::write(&path, bytes).map_err(|_| WRITE_FAILED.to_string())?;
     Ok(true)
 }
 

@@ -14,6 +14,9 @@ import "../format/FormatDialog.css";
 import "../rules/RulesDialog.css";
 
 const t = vi.print;
+/** Footer set by the "print page numbers" box: "Trang 1 / 5" centred. */
+const PAGE_NUMBERS = "&CTrang &P / &N";
+
 export function PageSetupDialog() {
   const open = usePageSetupDialog((s) => s.open);
   return open ? <Dialog /> : null;
@@ -167,8 +170,13 @@ function Dialog() {
             <span className="fd-label">{`${t.header} / ${t.footer}`.toUpperCase()}</span>
             <div className="rd-fields">
               <Text label={t.header} value={setup.header} onChange={(v) => setSetup({ header: v })} />
-              <Text label={t.footer} value={setup.footer} onChange={(v) => setSetup({ footer: v })} hint="&CTrang &P / &N" />
+              <Text label={t.footer} value={setup.footer} onChange={(v) => setSetup({ footer: v })} hint={PAGE_NUMBERS} />
             </div>
+            <Check
+              label={t.pageNumbers}
+              value={setup.footer.includes("&P")}
+              onChange={(on) => setSetup({ footer: on ? PAGE_NUMBERS : "" })}
+            />
             <div className="fd-note">{t.hfHint}</div>
           </div>
           <div className="fd-card">

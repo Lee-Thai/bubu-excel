@@ -5,7 +5,7 @@ import type { OpenedView, RangeArg, RecalcDone, SavedView, SheetInfo } from "../
 import { vi } from "../i18n/vi";
 import { a1 } from "../address";
 import { single, type Pos, type Selection } from "./selection";
-import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, saveFailed, validationRefused, xlsOpened } from "./workbookAlerts";
+import { askSaveChanges, circularWarning, errorAlert, formulaRefused, openFailed, partsWouldBeLost, saveFailed, validationRefused, xlsOpened } from "./workbookAlerts";
 
 /** type: started by typing (arrow keys commit and move);
  *  edit: F2 or double-click (arrow keys move the text caret);
@@ -38,6 +38,8 @@ interface WorkbookState {
   layoutVersion: number;
   /** Changed since the last open or save. */
   dirty: boolean;
+  /** Parts of the open file that saving over it would drop (charts, images...); empty once saved. */
+  unsupported: string[];
   canUndo: boolean;
   canRedo: boolean;
   /** Range last copied or cut (dashed frame on the grid), until Esc or an edit. */
@@ -82,7 +84,8 @@ async function save(get: Get, set: Set, run: () => Promise<SavedView | null>) {
   set({ busy: "saving" });
   try {
     const saved = await run();
-    if (saved) set({ fileName: saved.fileName, dirty: false });
+    // The saved file no longer has the unsupported parts; the original keeps them.
+    if (saved) set({ fileName: saved.fileName, dirty: false, unsupported: [] });
   } catch (e) {
     console.error(e);
     set({ busy: get().busy === "saving" ? (before === "recalculating" ? before : null) : get().busy });
@@ -119,6 +122,7 @@ async function open(get: Get, set: Set, run: () => Promise<OpenedView | null>) {
       busy: recalcDone ? null : "recalculating",
       check: recalcDone && opened.recalculating ? get().check : null,
       dirty: false,
+      unsupported: opened.unsupported,
       copied: null,
     });
     get().dataChanged();
@@ -177,6 +181,7 @@ export function firstVisibleSheet(sheets: SheetInfo[]): number {
 
 export const useWorkbook = create<WorkbookState>((set, get) => ({
   fileName: null,
+  unsupported: [],
   busy: null,
   check: null,
   revealVersion: 0,
@@ -285,6 +290,12 @@ export const useWorkbook = create<WorkbookState>((set, get) => ({
     await step(get, set, () => backend.redo());
   },
   async saveFile() {
+    const parts = get().unsupported;
+    if (parts.length > 0 && get().fileName !== null) {
+      const answer = await partsWouldBeLost(parts);
+      if (answer === "copy") return get().saveFileAs();
+      if (answer !== "save") return;
+    }
     await save(get, set, () => backend.saveWorkbook());
   },
   async saveFileAs() {

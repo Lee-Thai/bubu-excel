@@ -114,8 +114,9 @@ pub struct PageSetup {
     pub row_breaks: Vec<u32>,
     /// Manual breaks: a new page starts after each of these columns (1-based), ascending.
     pub col_breaks: Vec<u32>,
-    /// Excel header and footer codes (`&L`, `&C`, `&R`, `&P`, `&N`...); read
-    /// from the file for printing, not edited in the app.
+    /// Excel header and footer codes (`&L`, `&C`, `&R`, `&P`, `&N`...), empty
+    /// when the file has none. Edited in the page setup dialog, which also has
+    /// a "print page numbers" box filling the footer with "&CTrang &P / &N".
     #[serde(default)]
     pub header: String,
     #[serde(default)]

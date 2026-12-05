@@ -76,6 +76,9 @@ pub fn border(s: &mut Surface, b: &BorderLine, a: (f64, f64), to: (f64, f64), no
         LineStyle::Thick => (1.5, None),
         LineStyle::Double => (0.4, None),
         LineStyle::Dotted => (0.5, Some(vec![0.75, 0.75])),
+        // Excel prints a hair line as the thinnest solid line.
+        LineStyle::Hair => (0.25, None),
+        LineStyle::DashDotDot => (0.5, Some(vec![6.0, 1.5, 1.5, 1.5, 1.5, 1.5])),
         LineStyle::Dashed => (0.5, Some(vec![2.25, 0.75])),
         LineStyle::MediumDashed => (1.0, Some(vec![6.0, 2.25])),
         LineStyle::DashDot => (0.5, Some(vec![6.0, 1.5, 1.5, 1.5])),
@@ -110,14 +113,11 @@ pub fn text(s: &mut Surface, face: &Face, size: f64, x: f64, y: f64, t: &str, c:
         paint: color(c).into(),
         ..Default::default()
     }));
-    s.draw_text(
-        Point::from_xy(x as f32, y as f32),
-        face.font.clone(),
-        size as f32,
-        t,
-        false,
-        TextDirection::Auto,
-    );
+    let at = Point::from_xy(x as f32, y as f32);
+    match face.glyphs(t) {
+        Some(glyphs) => s.draw_glyphs(at, &glyphs, face.font.clone(), t, size as f32, false),
+        None => s.draw_text(at, face.font.clone(), size as f32, t, false, TextDirection::Auto),
+    }
 }
 
 #[cfg(test)]
