@@ -187,7 +187,7 @@ pub async fn export_pdf(app: AppHandle, state: State<'_, AppState>, sheet: u32) 
 /// Export the sheet to CSV UTF-8: true once written, false if cancelled.
 #[tauri::command]
 pub async fn export_csv(app: AppHandle, state: State<'_, AppState>, sheet: u32) -> CmdResult<bool> {
-    let Some(path) = ask_path(&app, &state, "CSV UTF-8", "csv") else {
+    let Some(path) = ask_path(&app, &state, "CSV", "csv") else {
         return Ok(false);
     };
     let bytes = {

@@ -8,7 +8,7 @@ import { vi } from "../../shared/i18n/vi";
 import { focusGrid } from "../../shared/state/focus";
 import { showAlert } from "../../shared/state/alerts";
 import { useWorkbook } from "../../shared/state/workbook";
-import { exportPdf, printSheet, usePageSetupDialog } from "./actions";
+import { exportCsv, exportPdf, usePageSetupDialog } from "./actions";
 import { fromDraft, MARGINS, toDraft, type Draft } from "./draft";
 import "../format/FormatDialog.css";
 import "../rules/RulesDialog.css";
@@ -111,7 +111,7 @@ function Dialog() {
     }
   }
 
-  /** OK, then print or export with the settings just applied. */
+  /** OK, then export with the settings just applied. */
   async function saveThen(action: () => Promise<void>) {
     if (await save()) await action();
   }
@@ -189,11 +189,11 @@ function Dialog() {
           <button type="button" className="fd-btn" onClick={close}>
             {t.cancel}
           </button>
-          <button type="button" className="fd-btn" onClick={() => void saveThen(printSheet)}>
-            {vi.fileMenu.print}
-          </button>
           <button type="button" className="fd-btn" onClick={() => void saveThen(exportPdf)}>
             {vi.fileMenu.exportPdf}
+          </button>
+          <button type="button" className="fd-btn" onClick={() => void saveThen(exportCsv)}>
+            {vi.fileMenu.exportCsv}
           </button>
           <button type="button" className="fd-btn primary" onClick={() => void save()}>
             {t.ok}

@@ -9,7 +9,7 @@ export const vi = {
     saveAs: "Lưu thành…",
     pageSetup: "Thiết lập trang…",
     exportPdf: "Xuất PDF…",
-    exportCsv: "Xuất CSV UTF-8…",
+    exportCsv: "Xuất CSV…",
     print: "In…",
   },
   editMenu: {
@@ -216,7 +216,7 @@ export const vi = {
     noBreak: "Ô này không có ngắt trang.",
     doneTitle: "Đã xuất",
     exportedPdf: (n: number) => `Đã xuất PDF ${n} trang.`,
-    exportedCsv: "Đã xuất CSV UTF-8 của sheet đang mở.",
+    exportedCsv: "Đã xuất CSV của sheet đang mở.",
     printTitle: "Bản in đã sẵn sàng",
     printing: (n: number) => `Đã mở bản in ${n} trang trong trình xem PDF. Chọn In ở đó (⌘P / Ctrl+P) để in.`,
     xlsTitle: "File Excel 97-2003 (.xls)",
