@@ -1,6 +1,6 @@
 //! Conditional formatting and lookups that miss their key.
 
-use bubu_model::{CellAddr, CellRange, CompareOp, CondHighlight, CondRule};
+use bubu_model::{CellAddr, CellRange, CellValue, CompareOp, CondHighlight, CondRule};
 
 use crate::Engine;
 
@@ -156,9 +156,11 @@ fn ledger() -> Engine {
 #[test]
 fn lookups_that_miss_are_found_inside_ifna() {
     let e = ledger();
-    // Row 3 looks up an empty key: not a miss. "kh3" matches "KH3".
-    assert_eq!(e.lookup_miss_rows(0), vec![2, 5]);
-    assert_eq!(e.lookup_miss_cells(0).len(), 4);
+    // Row 3 looks up an empty key: a miss, as Excel shows #N/A for it.
+    // "kh3" matches "KH3".
+    assert_eq!(e.lookup_miss_rows(0), vec![2, 3, 5]);
+    assert_eq!(e.lookup_miss_cells(0).len(), 6);
+    assert_eq!(e.value(a(3, 2)).unwrap(), CellValue::Text(String::new()));
     assert!(e.lookup_miss_rows(1).is_empty());
 }
 
@@ -169,19 +171,19 @@ fn lookup_misses_follow_edits() {
     e.set_input(a(2, 1), "KH2").unwrap();
     e.set_input(a(1, 1), "KH0").unwrap();
     e.recalculate_changed();
-    assert_eq!(e.lookup_miss_rows(0), vec![1, 5]);
+    assert_eq!(e.lookup_miss_rows(0), vec![1, 3, 5]);
     e.set_input(a(4, 4), "KH7").unwrap();
     e.recalculate_changed();
     // MATCH reads only D1:D3, so row 5 still misses there.
-    assert_eq!(e.lookup_miss_rows(0), vec![1, 5]);
-    assert_eq!(e.lookup_miss_cells(0).len(), 3);
+    assert_eq!(e.lookup_miss_rows(0), vec![1, 3, 5]);
+    assert_eq!(e.lookup_miss_cells(0).len(), 5);
     // A formula replaced by a value no longer counts.
     e.set_input(a(5, 3), "0").unwrap();
     e.recalculate_changed();
-    assert_eq!(e.lookup_miss_rows(0), vec![1]);
+    assert_eq!(e.lookup_miss_rows(0), vec![1, 3]);
     // A full recalculation agrees.
     e.recalculate();
-    assert_eq!(e.lookup_miss_rows(0), vec![1]);
+    assert_eq!(e.lookup_miss_rows(0), vec![1, 3]);
 }
 
 #[test]

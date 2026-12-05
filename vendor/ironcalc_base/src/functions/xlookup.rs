@@ -285,7 +285,7 @@ impl<'a> Model<'a> {
                                     }
                                     None => {
                                         if exact {
-                                            self.note_lookup_miss(&lookup_value, cell);
+                                            self.note_lookup_miss(cell);
                                         }
                                         if_not_found
                                     }

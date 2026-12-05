@@ -27,7 +27,13 @@ Trạng thái: chốt (Sprint 7).
 
 ## Cảnh báo khoá không khớp
 - Patch 0009: trong lượt tính, VLOOKUP/HLOOKUP/MATCH/XLOOKUP tìm chính xác mà không thấy khoá thì ghi lại ô công thức đó (`Model::lookup_misses`). Tính lại ô thì xoá ghi nhận cũ của ô.
-- Không tính: khoá rỗng (dòng chưa nhập mã), tra cứu xấp xỉ (sắp xếp). Vẫn tính khi công thức bọc trong IFNA/IFERROR, vì đó chính là trường hợp cần cảnh báo.
+- Không tính: tra cứu xấp xỉ (sắp xếp). Vẫn tính khi công thức bọc trong IFNA/IFERROR, vì đó chính là trường hợp cần cảnh báo.
+- Khoá rỗng cũng tính là không khớp (patch 0011). Ban đầu bỏ qua khoá rỗng vì nghĩ tới các dòng soạn sẵn chưa nhập mã, nhưng Excel trả #N/A cho khoá rỗng, và một dòng có số tiền mà thiếu mã là lỗi cần thấy. Dòng soạn sẵn hoàn toàn trống thì sẽ bị tô; nếu thấy phiền thì sau này có thể chỉ tính dòng có dữ liệu khác ngoài công thức.
+
+## Tra cứu chính xác với ô trống (patch 0011)
+- IronCalc cho khoá rỗng khớp ô trống đầu tiên của cột tra cứu (VLOOKUP trả 0 hoặc giá trị của dòng trống), và khoá 0 cũng khớp ô trống. Excel và LibreOffice thì khoá rỗng luôn ra #N/A, ô trống không khớp khoá nào.
+- Sửa `exact_match` (VLOOKUP/HLOOKUP tìm chính xác): khoá rỗng không tìm thấy gì, ô trống không khớp khoá số hay TRUE/FALSE. MATCH(..., 0) với khoá rỗng vốn đã trả #N/A, giờ ghi nhận thêm là không khớp. XLOOKUP giữ nguyên.
+- Kiểm bằng file giả 8 công thức (khoá rỗng, khoá 0, cột có ô trống, cả cột, HLOOKUP, MATCH, chuỗi rỗng) so với LibreOffice: trước khi sửa lệch 6 ô, sau khi sửa 0 ô.
 - Lưới tô nền các dòng đó (màu `--warn-bg`, vạch `--warn` ở số hàng); thanh trạng thái hiện "N dòng không khớp khoá", bấm để tới dòng tiếp theo (menu Dữ liệu cũng có).
 - Khi vừa mở file, app hiện giá trị Excel đã lưu; cảnh báo có sau khi tính lại nền xong.
 

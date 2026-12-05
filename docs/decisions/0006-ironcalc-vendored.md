@@ -23,6 +23,7 @@ Workbook không có mảng động thì không cần ghi những thông tin đó
 - `vendor/patches/0008-whole-column-test-with-dynamic-array.patch` (Sprint 6): test `a_whole_column_read_records_one_rectangle` của IronCalc thêm một ô SEQUENCE. Từ patch 0001, việc ghi lại vùng đã đọc chỉ bật khi workbook có mảng động, nên test cũ (không có mảng động) không còn gì để kiểm và báo lỗi. Code không đổi.
 - `vendor/patches/0009-lookup-misses-and-cf-used-area.patch` (Sprint 7): ghi lại công thức tra cứu chính xác không tìm thấy khoá (file mới `src/functions/lookup_misses.rs`); tính CF chỉ trong vùng có dữ liệu. Chi tiết ở decisions/0017.
 - `vendor/patches/0010-formula-evaluation-for-data-validation.patch` (Sprint 7): file mới `src/bubu_validation.rs`, tính giá trị gõ vào và công thức tại một ô mà không ghi, dùng cho kiểm tra dữ liệu (decisions/0017).
+- `vendor/patches/0011-empty-key-and-empty-cells-in-exact-lookups.patch` (Sprint 7): VLOOKUP/HLOOKUP tìm chính xác với khoá rỗng trả #N/A, ô trống không còn khớp khoá 0 hay khoá rỗng, như Excel và LibreOffice; khoá rỗng tính là không khớp khoá. Chi tiết ở decisions/0017.
 - `crates/bubu-engine/src/deps.rs`: đồ thị phụ thuộc dựng từ `parsed_formulas`. Ô có OFFSET, INDIRECT, TODAY, NOW, RAND, CELL, INFO, tên định nghĩa, bảng, vùng ghép `A1:INDEX(...)` thì luôn tính lại. Khi công thức thêm, đổi hay mất thì đồ thị dựng lại khi cần (khoảng 3 ms cho file công nợ).
 
 ## Kết quả (bản release, M1)
