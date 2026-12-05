@@ -25,6 +25,7 @@ Trạng thái: chốt (Sprint 8).
 
 ## CSV
 - Viết tay trong `bubu-export/src/csv.rs` (không thêm thư viện): như "CSV UTF-8 (phân cách bằng dấu phẩy)" của Excel. Có BOM để Excel đọc đúng tiếng Việt, xuống dòng CRLF, chữ đúng như hiển thị (đã áp định dạng số), từ A1 đến ô cuối có giá trị, mọi dòng cùng số cột. Trường có dấu phẩy, ngoặc kép hoặc xuống dòng thì bọc ngoặc kép.
+- Bỏ cột bị ẩn (Excel thì giữ): người dùng muốn file CSV giống những gì thấy trên màn hình; cột ẩn thường là cột phụ, xuất ra gây lặp dữ liệu. Hàng bị ẩn vẫn xuất.
 
 ## .xls và .xlsm
 - .xls (Excel 97-2003): đọc bằng calamine 0.39 (`bubu-xlsx/src/xls.rs`): giá trị, công thức, định dạng ngày (đặt `dd/mm/yyyy`, giờ, ngày giờ), ô gộp, tên sheet. Mất các định dạng khác (màu, viền, độ rộng cột...). Công thức engine không đọc được thì giữ giá trị đã lưu và báo số lượng. Chữ trông như số ("001") được giữ là chữ. Mở xong tính lại ngay, không chạy tính lại nền. Lưu luôn qua "Lưu thành" ra file .xlsx mới, không ghi đè .xls.

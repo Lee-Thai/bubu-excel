@@ -1,5 +1,7 @@
 //! CSV UTF-8 like Excel's "CSV UTF-8 (Comma delimited)": one sheet, text as
 //! displayed, a byte order mark so Excel reads the Vietnamese letters, CRLF.
+//! Hidden columns are left out (Excel keeps them), so the file holds what is
+//! seen on screen.
 
 use bubu_engine::{Engine, FILL_MARK};
 use bubu_model::{CellAddr, CellValue};
@@ -8,8 +10,15 @@ use crate::{ExportError, Result};
 
 const BOM: &str = "\u{feff}";
 
-/// The sheet from A1 to its last cell with a value.
+/// The sheet from A1 to its last cell with a value, without hidden columns.
 pub fn csv(engine: &Engine, sheet: u32) -> Result<Vec<u8>> {
+    let layout = engine.sheet_layout(sheet).map_err(ExportError::engine)?;
+    let hidden = |col: u32| {
+        layout
+            .columns
+            .iter()
+            .any(|c| c.hidden && c.first <= col && col <= c.last)
+    };
     let used: Vec<CellAddr> = engine
         .cells()
         .into_iter()
@@ -18,10 +27,12 @@ pub fn csv(engine: &Engine, sheet: u32) -> Result<Vec<u8>> {
         .collect();
     let last_row = used.iter().map(|a| a.row).max().unwrap_or(0);
     let last_col = used.iter().map(|a| a.col).max().unwrap_or(0);
+    let cols: Vec<u32> = (1..=last_col).filter(|&c| !hidden(c)).collect();
     let mut out = String::from(BOM);
     for row in 1..=last_row {
-        let fields = (1..=last_col)
-            .map(|col| {
+        let fields = cols
+            .iter()
+            .map(|&col| {
                 let addr = CellAddr::new(sheet, row, col);
                 let text = engine.cell_display(addr).map_err(ExportError::engine)?.text;
                 Ok(field(text.replace(FILL_MARK, "").trim()))
@@ -65,5 +76,24 @@ mod tests {
             text,
             "\u{feff}Diễn giải,,Số tiền\r\n\"Mua \"\"bút\"\", giấy\",,\"1,500,000\"\r\n"
         );
+    }
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    use super::*;
+    use bubu_engine::Axis;
+
+    #[test]
+    fn leaves_out_hidden_columns() {
+        let mut e = Engine::new_empty().unwrap();
+        for (col, text) in [(1, "Mã"), (2, "Lịch (bản sao)"), (3, "Lịch")] {
+            e.set_input(CellAddr::new(0, 1, col), text).unwrap();
+            e.set_input(CellAddr::new(0, 2, col), &format!("{col}0")).unwrap();
+        }
+        e.set_hidden(0, Axis::Columns, 2, 2, true).unwrap();
+        e.recalculate();
+        let text = String::from_utf8(csv(&e, 0).unwrap()).unwrap();
+        assert_eq!(text, "\u{feff}Mã,Lịch\r\n10,30\r\n");
     }
 }
