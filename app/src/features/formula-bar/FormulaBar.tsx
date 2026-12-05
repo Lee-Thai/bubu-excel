@@ -14,12 +14,17 @@ export function FormulaBar() {
   const sheet = useWorkbook((s) => s.sheet);
   const version = useWorkbook((s) => s.dataVersion);
   const [content, setContent] = useState("");
+  // A cell filled by a dynamic array: its formula, greyed like Excel (the cell itself has no input).
+  const [spill, setSpill] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    backend
-      .getCellInput(sheet, active.row, active.col)
-      .then((text) => alive && setContent(text))
+    Promise.all([backend.getCellInput(sheet, active.row, active.col), backend.getSpillFormula(sheet, active.row, active.col)])
+      .then(([text, formula]) => {
+        if (!alive) return;
+        setContent(text);
+        setSpill(formula);
+      })
       .catch((e) => useWorkbook.getState().reportError(e));
     return () => {
       alive = false;
@@ -53,6 +58,7 @@ export function FormulaBar() {
         className="formula-input"
         aria-label={vi.formulaBar.input}
         value={editing ? editing.text : content}
+        placeholder={spill ?? undefined}
         spellCheck={false}
         autoComplete="off"
         onFocus={() => {

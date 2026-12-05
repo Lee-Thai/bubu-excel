@@ -10,6 +10,8 @@ export const alerts = {
   showCell: "Xem ô liên quan",
   missingSheetTitle: "Không tìm thấy sheet",
   missingSheet: (name: string) => `Không có sheet tên “${name}” trong file này. Kiểm tra lại tên sheet trong công thức.`,
+  arrayTitle: "Không sửa được ô này",
+  partOfArray: "Ô này thuộc một công thức mảng nhiều ô. Không thể sửa hoặc xoá một phần của mảng, chỉ sửa được cả mảng.",
   openTitle: "Không mở được file",
   openFailed: "File bị hỏng hoặc không phải file xlsx hợp lệ. File gốc không bị thay đổi.",
   close: "Đóng",

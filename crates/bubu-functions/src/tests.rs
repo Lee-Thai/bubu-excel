@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use bubu_model::CellAddr;
 
+use crate::dynamic::{evaluate_spills, spill_cells, SPILLS};
 use crate::{evaluate, function_names, groups, matches, shown, FORMULA_COLUMN};
 
 #[test]
@@ -46,4 +47,29 @@ fn about_300_functions_are_tested() {
         .collect();
     eprintln!("{} functions tested", names.len());
     assert!(names.len() >= 300, "only {} functions", names.len());
+}
+
+/// Whole spilled ranges match Excel, and spill no further.
+#[test]
+fn spills_give_excel_results() {
+    let engine = evaluate_spills();
+    let mut wrong = Vec::new();
+    for (i, spill) in SPILLS.iter().enumerate() {
+        for (row, col, excel) in spill_cells(i) {
+            let value = engine.value(CellAddr::new(0, row, col)).unwrap();
+            if !matches(excel, &value) {
+                wrong.push(format!(
+                    "{} at R{row}C{col}: {} (Excel: {excel:?})",
+                    spill.formula,
+                    shown(&value)
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} spilled cells differ from Excel:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }

@@ -18,6 +18,7 @@ mod range;
 mod save;
 mod sheets;
 mod sort;
+mod spill;
 mod sqref;
 mod structure;
 mod style;
@@ -333,6 +334,8 @@ mod tests_recalc;
 mod tests_sheets;
 #[cfg(test)]
 mod tests_sort;
+#[cfg(test)]
+mod tests_spill;
 #[cfg(test)]
 mod tests_structure;
 #[cfg(test)]

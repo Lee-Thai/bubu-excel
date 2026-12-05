@@ -43,7 +43,10 @@ pub fn run(opts: &Options) -> Result<bool, String> {
     let mut candidates = Vec::new();
     for &a in &cells {
         let is_formula = engine.formula(a).map_err(|e| e.to_string())?.is_some();
-        if !is_formula && matches!(engine.value(a).map_err(|e| e.to_string())?, CellValue::Number(_)) {
+        if !is_formula
+            && engine.spill_formula(a).is_none()
+            && matches!(engine.value(a).map_err(|e| e.to_string())?, CellValue::Number(_))
+        {
             candidates.push(a);
         }
     }

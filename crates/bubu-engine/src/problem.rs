@@ -14,12 +14,18 @@ pub enum FormulaProblem {
     Syntax,
     /// The formula refers to a sheet that does not exist.
     MissingSheet(String),
+    /// The cell is part of a legacy (Ctrl+Shift+Enter) array of several cells,
+    /// which Excel only lets you change as a whole.
+    PartOfArray,
 }
 
 impl Engine {
     /// Checks what the user typed into `addr` without changing the workbook.
     /// Text that is not a formula never has a problem.
     pub fn check_input(&mut self, addr: CellAddr, input: &str) -> Option<FormulaProblem> {
+        if self.in_legacy_array(addr) {
+            return Some(FormulaProblem::PartOfArray);
+        }
         let body = input.strip_prefix('=')?;
         if body.trim().is_empty() {
             return None;

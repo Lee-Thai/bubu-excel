@@ -60,7 +60,12 @@ impl Engine {
     }
 
     /// The cell's raw content as the user typed it (formulas with "="), for the formula bar.
+    /// A cell spilled by a dynamic array has no input of its own: "" (editing
+    /// it starts empty, see `spill_formula`).
     pub fn input_text(&self, addr: CellAddr) -> Result<String> {
+        if self.spill_formula(addr).is_some() {
+            return Ok(String::new());
+        }
         self.model()
             .get_localized_cell_content(addr.sheet, addr.row as i32, addr.col as i32)
             .map_err(EngineError::Engine)

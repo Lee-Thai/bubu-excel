@@ -50,6 +50,7 @@ macro_rules! handlers_with {
             commands::sheet_list,
             commands::get_range,
             commands::get_cell_input,
+            commands::get_spill_formula,
             commands::set_cell,
             commands::clear_ranges,
             commands::selection_stats,
